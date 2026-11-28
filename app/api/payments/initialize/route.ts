@@ -7,6 +7,7 @@ import {
 } from '@/lib/paystack'
 import { checkRateLimitAsync } from '@/lib/rate-limit'
 import { validateRegistrationAnswers } from '@/lib/validations/registration'
+import { resolveEventPricing } from '@/lib/pricing'
 import type { RegistrationQuestion } from '@/lib/types'
 import * as Sentry from '@sentry/nextjs'
 
@@ -99,7 +100,9 @@ export async function POST(request: NextRequest) {
   ] = await Promise.all([
     supabase
       .from('events')
-      .select('id, organizer_id, name, event_type, status, max_registrations, registration_slug, registration_questions')
+      .select(
+        'id, organizer_id, name, event_type, status, max_registrations, registration_slug, registration_questions, pricing_version, platform_fee_percent, platform_fee_cap_kobo, fee_bearer, currency'
+      )
       .eq('id', event_id)
       .single(),
     supabase
@@ -186,17 +189,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'This ticket tier is sold out' }, { status: 409 })
   }
 
-  // Allow payment without subaccount (Crenelle collects full amount)
-  // but warn in logs so ops can follow up
-  if (!paymentSettings?.paystack_subaccount_code) {
-    console.warn(
-      `[Paystack Init] Organiser ${event.organizer_id} has no subaccount — full amount goes to Crenelle main account`
+  // Block paid checkout when organiser has no verified settlement subaccount
+  if (!paymentSettings?.paystack_subaccount_code || !paymentSettings.is_verified) {
+    Sentry.captureMessage('[Paystack Init] Blocked paid checkout — organizer lacks verified subaccount', {
+      level: 'error',
+      extra: { event_id, organizer_id: event.organizer_id, ticket_tier_id },
+    })
+    return NextResponse.json(
+      { error: 'Ticket checkout is temporarily unavailable until the event organizer completes payout bank verification.' },
+      { status: 422 }
     )
   }
 
-  const platformFeePercent =
-    paymentSettings?.platform_fee_percent ??
-    parseFloat(process.env.PAYSTACK_PLATFORM_FEE_PERCENT ?? '5')
+  const eventPricing = resolveEventPricing(event as Parameters<typeof resolveEventPricing>[0])
 
   // Validate coupon code if provided
   let couponId: string | null = null
@@ -232,7 +237,15 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const breakdown = calculatePaymentBreakdown(tier.price, platformFeePercent, discountKobo)
+  const breakdown = calculatePaymentBreakdown(
+    tier.price,
+    eventPricing.platform_fee_percent,
+    discountKobo,
+    {
+      platformFeeCapKobo: eventPricing.platform_fee_cap_kobo,
+      feeBearer: eventPricing.fee_bearer,
+    }
+  )
 
   // 7. Create or reuse the attendee record (pending, will be accepted on payment success)
   const { data: existingPendingAttendee } = await supabase
@@ -342,7 +355,7 @@ export async function POST(request: NextRequest) {
   // 8. Generate a unique payment reference
   const reference = generatePaystackReference(event_id)
 
-  // 9. Create the pending payment record in our DB
+  // 9. Create the pending payment record in our DB with separated accounting fields
   const { error: paymentInsertError } = await supabase
     .from('payments')
     .insert({
@@ -353,8 +366,14 @@ export async function POST(request: NextRequest) {
       discount_kobo: discountKobo,
       paystack_reference: reference,
       amount_kobo: breakdown.totalAmountKobo,
-      platform_fee_kobo: breakdown.crenelleChargeKobo,
+      ticket_value_kobo: breakdown.effectiveTicketValueKobo,
+      gross_checkout_surcharge_kobo: breakdown.grossCheckoutSurchargeKobo,
+      platform_fee_kobo: breakdown.grossCheckoutSurchargeKobo,
+      estimated_paystack_fee_kobo: breakdown.paystackFeeKobo,
+      net_crenelle_revenue_kobo: breakdown.netCrenelleRevenueKobo,
       organiser_amount_kobo: breakdown.organiserPayoutKobo,
+      fee_bearer: breakdown.feeBearer,
+      pricing_version: eventPricing.pricing_version,
       currency: tier.currency,
       status: 'pending',
       payer_email,
@@ -365,10 +384,17 @@ export async function POST(request: NextRequest) {
         tier_name: tier.name,
         organiser_id: event.organizer_id,
         ticket_fee_kobo: breakdown.ticketFeeKobo,
+        effective_ticket_value_kobo: breakdown.effectiveTicketValueKobo,
         discount_kobo: discountKobo,
         coupon_code: body.coupon_code ?? null,
         crenelle_charge_kobo: breakdown.crenelleChargeKobo,
+        gross_checkout_surcharge_kobo: breakdown.grossCheckoutSurchargeKobo,
         paystack_fee_kobo: breakdown.paystackFeeKobo,
+        net_crenelle_revenue_kobo: breakdown.netCrenelleRevenueKobo,
+        platform_fee_percent: eventPricing.platform_fee_percent,
+        platform_fee_cap_kobo: eventPricing.platform_fee_cap_kobo,
+        fee_bearer: breakdown.feeBearer,
+        pricing_version: eventPricing.pricing_version,
       },
     })
 
@@ -394,13 +420,13 @@ export async function POST(request: NextRequest) {
     email: payer_email,
     amount: breakdown.totalAmountKobo,
     reference,
-    subaccount: paymentSettings?.paystack_subaccount_code ?? undefined,
-    bearer: 'account', // Crenelle main account explicitly bears the Paystack processing fee
-    // transaction_charge sets the flat kobo amount Crenelle retains.
-    // Crenelle retains breakdown.crenelleChargeKobo so subaccount receives totalAmountKobo - crenelleChargeKobo = 100% of ticket price.
-    transaction_charge: paymentSettings?.paystack_subaccount_code
-      ? breakdown.crenelleChargeKobo
-      : undefined,
+    subaccount: paymentSettings.paystack_subaccount_code,
+    bearer: breakdown.feeBearer === 'organizer' ? 'subaccount' : 'account',
+    // transaction_charge sets the flat kobo amount Crenelle retains before settlement.
+    transaction_charge:
+      breakdown.feeBearer === 'organizer'
+        ? breakdown.netCrenelleRevenueKobo
+        : breakdown.grossCheckoutSurchargeKobo,
     callback_url: `${appUrl}/api/payments/verify?reference=${reference}`,
     channels: ['card', 'bank', 'ussd', 'bank_transfer'],
     metadata: {

@@ -6,6 +6,12 @@ import { sendInvitationEmail } from '@/lib/email'
 import { validateEmailBlob } from '@/lib/validations/guest-import'
 import { sendInvitationWhatsApp } from '@/lib/whatsapp'
 import { checkRateLimitAsync } from '@/lib/rate-limit'
+import {
+  buildAllowanceExceededError,
+  fetchEventSeatUsage,
+  isFreeSeatAllowanceError,
+  type SeatAllowanceExceededDetails,
+} from '@/lib/seat-allowance'
 import * as Sentry from '@sentry/nextjs'
 
 export async function addAttendee(eventId: string, formData: FormData) {
@@ -49,6 +55,12 @@ export async function addAttendee(eventId: string, formData: FormData) {
     .single()
 
   if (invError || !invitation) {
+    // Clean up orphan attendee row when invitation creation fails
+    await supabase.from('attendees').delete().eq('id', attendee.id)
+    if (isFreeSeatAllowanceError(invError?.message)) {
+      const usage = await fetchEventSeatUsage(supabase, eventId)
+      return buildAllowanceExceededError(partySize, usage)
+    }
     return { error: invError?.message || 'Failed to generate invitation' }
   }
 
@@ -138,6 +150,18 @@ export async function addMultipleAttendees(eventId: string, emailsText: string, 
   // Validate party size explicitly
   const safePartySize = Math.max(1, Math.min(50, Math.floor(partySize) || 1))
 
+  // Pre-check free-seat allowance before importing any rows so partial batches don't occur
+  const requiredSeats = uniqueEmails.length * safePartySize
+  const seatUsage = await fetchEventSeatUsage(supabase, eventId)
+  if (
+    seatUsage &&
+    !seatUsage.is_unlimited &&
+    seatUsage.remaining_free_seats !== null &&
+    requiredSeats > seatUsage.remaining_free_seats
+  ) {
+    return buildAllowanceExceededError(requiredSeats, seatUsage)
+  }
+
   // Fetch event details to send invitation emails
   const { data: event } = await supabase
     .from('events')
@@ -193,6 +217,18 @@ export async function addMultipleAttendees(eventId: string, emailsText: string, 
         .single()
 
       if (invError || !invitation) {
+        await supabase.from('attendees').delete().eq('id', attendee.id)
+        if (isFreeSeatAllowanceError(invError?.message)) {
+          const latestUsage = await fetchEventSeatUsage(supabase, eventId)
+          const remainingEmails = uniqueEmails.length - addedCount
+          const allowanceErr = buildAllowanceExceededError(
+            remainingEmails * safePartySize,
+            latestUsage
+          )
+          if (addedCount === 0) return allowanceErr
+          errors.push(allowanceErr.error)
+          break
+        }
         errors.push(`${email}: ${invError?.message || 'Failed to create QR invitation'}`)
         continue
       }
@@ -240,7 +276,13 @@ export async function addMultipleAttendees(eventId: string, emailsText: string, 
   }
 }
 
-export async function resendAttendeePass(attendeeId: string, eventId: string): Promise<{ success?: boolean; error?: string; warning?: string }> {
+export async function resendAttendeePass(
+  attendeeId: string,
+  eventId: string
+): Promise<
+  | { success?: boolean; error?: string; warning?: string }
+  | SeatAllowanceExceededDetails
+> {
   const supabase = await createClient()
 
   const [{ data: attendee, error: attError }, { data: event, error: evError }] = await Promise.all([
@@ -300,6 +342,10 @@ export async function resendAttendeePass(attendeeId: string, eventId: string): P
       .single()
 
     if (createInvError || !createdInv) {
+      if (isFreeSeatAllowanceError(createInvError?.message)) {
+        const usage = await fetchEventSeatUsage(supabase, eventId)
+        return buildAllowanceExceededError(1, usage)
+      }
       return { error: createInvError?.message || 'Failed to generate entry pass' }
     }
     invitation = createdInv
@@ -367,7 +413,14 @@ export async function resendAttendeePass(attendeeId: string, eventId: string): P
   }
 }
 
-export async function updateAttendee(attendeeId: string, eventId: string, formData: FormData): Promise<{ success?: boolean; error?: string; warning?: string }> {
+export async function updateAttendee(
+  attendeeId: string,
+  eventId: string,
+  formData: FormData
+): Promise<
+  | { success?: boolean; error?: string; warning?: string }
+  | SeatAllowanceExceededDetails
+> {
   const supabase = await createClient()
 
   const name = formData.get('name') as string
@@ -387,7 +440,7 @@ export async function updateAttendee(attendeeId: string, eventId: string, formDa
   const seatInfo = (formData.get('seat_info') as string) || null
   const ticketTierId = (formData.get('ticket_tier_id') as string) || null
 
-  await supabase
+  const { error: invUpdateError } = await supabase
     .from('invitations')
     .update({
       party_size: partySize,
@@ -396,9 +449,20 @@ export async function updateAttendee(attendeeId: string, eventId: string, formDa
     })
     .eq('attendee_id', attendeeId)
 
+  if (invUpdateError) {
+    if (isFreeSeatAllowanceError(invUpdateError.message)) {
+      const usage = await fetchEventSeatUsage(supabase, eventId)
+      return buildAllowanceExceededError(partySize, usage)
+    }
+    return { error: invUpdateError.message }
+  }
+
   let warning: string | undefined
   if (shouldResendPass && (email || phone)) {
     const resendResult = await resendAttendeePass(attendeeId, eventId)
+    if (resendResult && 'code' in resendResult && resendResult.code === 'FREE_SEAT_ALLOWANCE_EXCEEDED') {
+      return resendResult
+    }
     if (resendResult?.error) {
       warning = `Guest updated, but pass delivery failed: ${resendResult.error}`
     } else if (resendResult?.warning) {

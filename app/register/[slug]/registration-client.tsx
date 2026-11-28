@@ -776,8 +776,12 @@ export default function RegistrationClient({ event }: { event: RegisterEventInfo
                     const discountKobo = previewDetails.discountKobo ?? 0
                     const breakdown = calculatePaymentBreakdown(
                       previewDetails.tier.price,
-                      event.platform_fee_percent ?? 5,
-                      discountKobo
+                      event.platform_fee_percent ?? 3,
+                      discountKobo,
+                      {
+                        platformFeeCapKobo: event.platform_fee_cap_kobo,
+                        feeBearer: event.fee_bearer,
+                      }
                     )
                     return (
                       <div className="space-y-2 border border-border/80 bg-background p-4 rounded-xl shadow-inner">

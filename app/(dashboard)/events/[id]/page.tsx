@@ -23,6 +23,7 @@ import { getOptimizedBannerUrl } from '@/lib/images'
 import { EventStatusBadge } from './event-status-badge'
 import { ReadOnlyPill } from '@/components/read-only-pill'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SeatAllowanceCard } from '@/components/capacity/seat-allowance-card'
 
 export default function EventOverviewPage() {
   const { id } = useParams<{ id: string }>()
@@ -76,6 +77,31 @@ export default function EventOverviewPage() {
   useEffect(() => {
     editingRef.current = editing
   }, [editing])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    const capStatus = url.searchParams.get('capacity')
+    if (!capStatus) return
+
+    const seatsParam = url.searchParams.get('seats')
+    if (capStatus === 'success') {
+      const added = seatsParam ? Number(seatsParam) : 0
+      toast.success(
+        added > 0
+          ? `+${added.toLocaleString('en-NG')} confirmed guest spaces added to this event!`
+          : 'Additional seat capacity unlocked!'
+      )
+    } else if (capStatus === 'pending') {
+      toast.info('Capacity payment is processing — seats will unlock automatically once confirmed.')
+    } else if (capStatus === 'failed' || capStatus === 'error') {
+      toast.error('Capacity upgrade payment was not completed.')
+    }
+
+    url.searchParams.delete('capacity')
+    url.searchParams.delete('seats')
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash)
+  }, [])
 
   useEffect(() => {
     const supabase = createClient()
@@ -861,6 +887,15 @@ export default function EventOverviewPage() {
             </div>
           )}
         </div>
+
+        {/* ── Free / Complimentary Seat Allowance Card (Organizers & Co-Organizers) ── */}
+        {(role === 'owner' || role === 'co_organiser') && (
+          <SeatAllowanceCard
+            eventId={id}
+            variant="card"
+            refreshSignal={(event.purchased_free_seats ?? 0) + regCounts.accepted}
+          />
+        )}
 
         {/* ── Revenue Summary Card (only when paid tickets exist) ── */}
         {(role === 'scanner_manager' || role === 'viewer') ? (

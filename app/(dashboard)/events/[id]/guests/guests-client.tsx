@@ -14,6 +14,9 @@ import { ReadOnlyPill } from '@/components/read-only-pill'
 import { EmptyState } from '@/components/empty-state'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SeatAllowanceCard } from '@/components/capacity/seat-allowance-card'
+import { BuyCapacityModal } from '@/components/capacity/buy-capacity-modal'
+import { FREE_SEAT_ALLOWANCE_ERROR_CODE, type SeatAllowanceExceededDetails } from '@/lib/seat-allowance'
 import { toast } from 'sonner'
 import type { Invitation, Attendee, TicketTier } from '@/lib/types'
 
@@ -34,6 +37,33 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
   const [resendingId, setResendingId] = useState<string | null>(null)
   const resendingRef = useRef<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
+  const [capacityModal, setCapacityModal] = useState<{
+    open: boolean
+    blocks: number
+    blockSize?: number
+    blockPriceKobo?: number
+    message: string | null
+  }>({ open: false, blocks: 1, message: null })
+
+  function promptCapacityIfExceeded(result: unknown): result is SeatAllowanceExceededDetails {
+    if (
+      result &&
+      typeof result === 'object' &&
+      'code' in result &&
+      (result as { code?: string }).code === FREE_SEAT_ALLOWANCE_ERROR_CODE
+    ) {
+      const details = result as SeatAllowanceExceededDetails
+      setCapacityModal({
+        open: true,
+        blocks: details.blocksNeeded,
+        blockSize: details.blockSize,
+        blockPriceKobo: details.blockPriceKobo,
+        message: details.error,
+      })
+      return true
+    }
+    return false
+  }
 
   const exportToCSV = () => {
     if (guests.length === 0) {
@@ -153,6 +183,9 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
     setIsSaving(true)
     try {
       const result = await addAttendee(eventId, formData)
+      if (promptCapacityIfExceeded(result)) {
+        return
+      }
       if (result?.error) {
         toast.error(result.error)
       } else if (result?.warning) {
@@ -176,6 +209,9 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
     setIsSaving(true)
     try {
       const result = await addMultipleAttendees(eventId, emailsText, partySize)
+      if (promptCapacityIfExceeded(result)) {
+        return
+      }
       if (result?.error) toast.error(result.error)
       else {
         if (result?.warning) {
@@ -198,6 +234,9 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
     setIsSaving(true)
     try {
       const result = await updateAttendee(editGuest.id, eventId, formData)
+      if (promptCapacityIfExceeded(result)) {
+        return
+      }
       if (result?.error) toast.error(result.error)
       else if (result?.warning) {
         toast.warning(result.warning)
@@ -222,6 +261,9 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
     setResendingId(guest.id)
     try {
       const result = await resendAttendeePass(guest.id, eventId)
+      if (promptCapacityIfExceeded(result)) {
+        return
+      }
       if (result?.error) {
         toast.error(result.error)
       } else if (result?.warning) {
@@ -324,6 +366,10 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
           )}
         </div>
       </div>
+
+      {canEdit && (
+        <SeatAllowanceCard eventId={eventId} variant="banner" refreshSignal={totalSeats} />
+      )}
 
       {/* Guest list */}
       {loading ? (
@@ -605,6 +651,15 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
                 setIsDeleting(false)
               }
             }}
+          />
+          <BuyCapacityModal
+            open={capacityModal.open}
+            onOpenChange={(open) => setCapacityModal((prev) => ({ ...prev, open }))}
+            eventId={eventId}
+            initialBlocks={capacityModal.blocks}
+            blockSize={capacityModal.blockSize}
+            blockPriceKobo={capacityModal.blockPriceKobo}
+            reasonMessage={capacityModal.message}
           />
         </>
       )}

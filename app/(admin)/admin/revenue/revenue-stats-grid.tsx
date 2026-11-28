@@ -15,6 +15,7 @@ import {
   Scale,
   CheckCircle2,
   XCircle,
+  Users,
 } from 'lucide-react'
 import {
   BarChart,
@@ -168,6 +169,21 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
     payout: Math.round(pt.organiserPayoutKobo / 100),
   }))
 
+  const exp = stats.pricingExperiment ?? {
+    v2EventsCount: 0,
+    v2EventsOver100Seats: 0,
+    v2EventsOver100FreeSeats: 0,
+    eventsWithPurchasedCapacity: 0,
+    totalBlocksSold: 0,
+    totalExtraSeatsSold: 0,
+    reviewTargetEvents: 10,
+    reviewWindowDays: 90,
+  }
+  const reviewPct = Math.min(
+    100,
+    Math.round((exp.v2EventsOver100Seats / Math.max(1, exp.reviewTargetEvents)) * 100)
+  )
+
   return (
     <div className="space-y-8 select-none">
       {/* ── Top Header Controls & Actions Bar ── */}
@@ -182,7 +198,7 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
             </span>
           </div>
           <p className="font-sans text-xs text-muted-foreground mt-1">
-            Real-time Crenelle fee earnings, Gross Merchandise Volume (GMV), payouts, and tax projections.
+            Real-time Crenelle fee earnings, capacity block revenue, Gross Merchandise Volume (GMV), payouts, and tax projections.
           </p>
         </div>
 
@@ -307,10 +323,11 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
           </div>
           <div className="mt-3">
             <span className="font-display text-2xl font-bold tracking-tight text-copper">
-              {formatMoney(stats.totals.platformFeeKobo, currency)}
+              {formatMoney(stats.totals.netCrenelleRevenueKobo, currency)}
             </span>
             <p className="font-sans text-[11px] text-muted-foreground mt-1">
-              Platform take revenue
+              Tickets {formatMoney(stats.totals.ticketNetRevenueKobo ?? stats.totals.netCrenelleRevenueKobo, currency)}
+              {' · '}Capacity {formatMoney(stats.totals.netCapacityRevenueKobo ?? 0, currency)}
             </p>
           </div>
         </div>
@@ -350,7 +367,7 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
               {formatMoney(stats.taxEstimate.vatEstimateKobo, currency)}
             </span>
             <p className="font-sans text-[11px] text-muted-foreground mt-1">
-              On Crenelle fee income
+              On net ticket + capacity income
             </p>
           </div>
         </div>
@@ -469,6 +486,79 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
         </div>
       </div>
 
+      {/* ── Section 2b: 90-Day Pricing Rollout & Capacity Block Telemetry ── */}
+      <div className="bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-6 shadow-2xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div className="flex items-center gap-2">
+            <Users className="size-4 text-copper" />
+            <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
+              Pricing Rollout & Capacity Block Telemetry
+            </h2>
+          </div>
+          <span className="font-mono text-[10px] text-muted-foreground">
+            Evaluation Gate: {exp.reviewWindowDays} Days &amp; {exp.reviewTargetEvents} Events &gt; 100 Access Seats
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 bg-stone-100/70 dark:bg-stone-900/40 border border-stone-200/80 dark:border-border/40 rounded-2xl">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground block">
+              v2_2026 Events Created
+            </span>
+            <p className="font-display text-2xl font-bold text-foreground mt-1">
+              {exp.v2EventsCount}
+            </p>
+            <p className="font-sans text-[11px] text-muted-foreground mt-1">
+              Events on 100-seat / 3% schedule
+            </p>
+          </div>
+
+          <div className="p-4 bg-stone-100/70 dark:bg-stone-900/40 border border-stone-200/80 dark:border-border/40 rounded-2xl">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Events &gt; 100 Seats
+              </span>
+              <span className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                {reviewPct}%
+              </span>
+            </div>
+            <p className="font-display text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+              {exp.v2EventsOver100Seats} / {exp.reviewTargetEvents}
+            </p>
+            <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden mt-2">
+              <div
+                className="h-full bg-emerald-600 dark:bg-emerald-400 transition-all"
+                style={{ width: `${reviewPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="p-4 bg-stone-100/70 dark:bg-stone-900/40 border border-stone-200/80 dark:border-border/40 rounded-2xl">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground block">
+              Capacity Blocks (Period)
+            </span>
+            <p className="font-display text-2xl font-bold text-copper mt-1">
+              {stats.totals.capacityBlocksSold ?? 0}
+            </p>
+            <p className="font-sans text-[11px] text-muted-foreground mt-1">
+              Net {formatMoney(stats.totals.netCapacityRevenueKobo ?? 0, currency)} ({formatMoney(stats.totals.capacityGrossKobo ?? 0, currency)} gross)
+            </p>
+          </div>
+
+          <div className="p-4 bg-stone-100/70 dark:bg-stone-900/40 border border-stone-200/80 dark:border-border/40 rounded-2xl">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground block">
+              Upgraded Events (All-Time)
+            </span>
+            <p className="font-display text-2xl font-bold text-foreground mt-1">
+              {exp.eventsWithPurchasedCapacity}
+            </p>
+            <p className="font-sans text-[11px] text-muted-foreground mt-1">
+              +{exp.totalExtraSeatsSold.toLocaleString('en-US')} extra seats across {exp.totalBlocksSold} blocks
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* ── Section 3: Top Revenue Generating Events Leaderboard ── */}
       <div className="bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-6">
@@ -549,7 +639,7 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
               <span className="font-mono text-[10px] font-bold text-copper uppercase tracking-wider">Platform Fee Tax</span>
             </div>
             <p className="font-sans text-xs text-stone-600 dark:text-stone-300 mb-3">
-              Calculated on total Crenelle platform fee income ({formatMoney(stats.taxEstimate.taxablePlatformFeeKobo, currency)}).
+              Calculated on total Crenelle platform income ({formatMoney(stats.taxEstimate.taxablePlatformFeeKobo, currency)}).
             </p>
             <div className="flex items-baseline justify-between pt-2.5 border-t border-stone-200/80 dark:border-border/30">
               <span className="font-sans text-xs font-medium text-stone-700 dark:text-stone-300">Estimated VAT Liability:</span>

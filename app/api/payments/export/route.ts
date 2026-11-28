@@ -32,7 +32,9 @@ export async function GET(request: NextRequest) {
       status,
       payer_name,
       payer_email,
+      ticket_value_kobo,
       amount_kobo,
+      gross_checkout_surcharge_kobo,
       platform_fee_kobo,
       organiser_amount_kobo,
       currency,
@@ -57,8 +59,9 @@ export async function GET(request: NextRequest) {
     'Status',
     'Name',
     'Email',
-    'Amount (NGN)',
-    'Platform Fee (NGN)',
+    'Ticket Value (NGN)',
+    'Buyer Total (NGN)',
+    'Checkout Surcharge (NGN)',
     'Organiser Share (NGN)',
     'Currency',
     'Channel',
@@ -77,19 +80,24 @@ export async function GET(request: NextRequest) {
     return str
   }
 
-  const rows = payments.map((p) => [
-    escapeCSV(p.paystack_reference),
-    escapeCSV(p.status),
-    escapeCSV(p.payer_name),
-    escapeCSV(p.payer_email),
-    escapeCSV(p.amount_kobo != null ? Math.ceil(p.amount_kobo / 100).toString() : null),
-    escapeCSV(p.platform_fee_kobo != null ? Math.ceil(p.platform_fee_kobo / 100).toString() : null),
-    escapeCSV(p.organiser_amount_kobo != null ? Math.ceil(p.organiser_amount_kobo / 100).toString() : null),
-    escapeCSV(p.currency),
-    escapeCSV(p.paystack_channel),
-    escapeCSV(p.paid_at),
-    escapeCSV(p.created_at),
-  ].join(','))
+  const rows = payments.map((p) => {
+    const ticketValueKobo = p.ticket_value_kobo ?? p.organiser_amount_kobo
+    const surchargeKobo = p.gross_checkout_surcharge_kobo ?? p.platform_fee_kobo
+    return [
+      escapeCSV(p.paystack_reference),
+      escapeCSV(p.status),
+      escapeCSV(p.payer_name),
+      escapeCSV(p.payer_email),
+      escapeCSV(ticketValueKobo != null ? Math.ceil(ticketValueKobo / 100).toString() : null),
+      escapeCSV(p.amount_kobo != null ? Math.ceil(p.amount_kobo / 100).toString() : null),
+      escapeCSV(surchargeKobo != null ? Math.ceil(surchargeKobo / 100).toString() : null),
+      escapeCSV(p.organiser_amount_kobo != null ? Math.ceil(p.organiser_amount_kobo / 100).toString() : null),
+      escapeCSV(p.currency),
+      escapeCSV(p.paystack_channel),
+      escapeCSV(p.paid_at),
+      escapeCSV(p.created_at),
+    ].join(',')
+  })
 
   const csv = [headers.join(','), ...rows].join('\n')
   const filename = `payments-${eventId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`

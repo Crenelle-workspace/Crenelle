@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { verifyPaystackSignature } from '@/lib/paystack'
+import { isCapacityPurchaseReference } from '@/lib/seat-allowance'
 import { sendInvitationEmail } from '@/lib/email'
 import { sendInvitationWhatsApp } from '@/lib/whatsapp'
 import type { PaystackWebhookEvent } from '@/lib/types'
@@ -144,6 +145,45 @@ async function handleChargeSuccess(
 ): Promise<NextResponse> {
   const { reference, amount, channel, paid_at, id: paystackTransactionId } = event.data
 
+  // Route self-service capacity block purchases (CRN-CAP-...) separately from guest tickets
+  if (isCapacityPurchaseReference(reference)) {
+    try {
+      const { data: capResult, error: capError } = await supabase.rpc(
+        'process_capacity_purchase_success',
+        {
+          p_reference: reference,
+          p_paystack_transaction_id: paystackTransactionId,
+          p_channel: channel,
+          p_paid_at: paid_at ?? new Date().toISOString(),
+          p_amount_kobo: amount,
+          p_paystack_fee_kobo: typeof event.data.fees === 'number' ? event.data.fees : null,
+        }
+      )
+
+      if (capError) {
+        Sentry.captureException(capError, {
+          extra: { reference, context: 'paystack_webhook_capacity_purchase_rpc' },
+        })
+        return NextResponse.json({ error: 'Failed to process capacity purchase' }, { status: 500 })
+      }
+
+      const outcome = (capResult as { outcome?: string } | null)?.outcome
+      if (outcome === 'amount_mismatch') {
+        Sentry.captureMessage('[Paystack Webhook] Capacity purchase amount mismatch', {
+          level: 'error',
+          extra: { reference, result: capResult },
+        })
+      }
+
+      return NextResponse.json({ received: true, capacity_outcome: outcome }, { status: 200 })
+    } catch (err) {
+      Sentry.captureException(err, {
+        extra: { reference, context: 'paystack_webhook_capacity_charge_success' },
+      })
+      return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+    }
+  }
+
   try {
     // ── Atomic DB writes via Postgres RPC ─────────────────────────────────────
     // process_charge_success runs in a single BEGIN/COMMIT transaction block.
@@ -155,6 +195,7 @@ async function handleChargeSuccess(
       p_channel:                 channel,
       p_paid_at:                 paid_at ?? new Date().toISOString(),
       p_amount_kobo:             amount,
+      p_paystack_fee_kobo:       typeof event.data.fees === 'number' ? event.data.fees : null,
     })
 
     if (rpcError) {
@@ -399,6 +440,18 @@ async function handleChargeFailed(
   const { reference } = event.data
 
   try {
+    if (isCapacityPurchaseReference(reference)) {
+      await supabase
+        .from('event_capacity_purchases')
+        .update({
+          status: 'failed',
+          webhook_received_at: new Date().toISOString(),
+        })
+        .eq('paystack_reference', reference)
+        .eq('status', 'pending')
+      return NextResponse.json({ received: true }, { status: 200 })
+    }
+
     await supabase
       .from('payments')
       .update({
@@ -430,6 +483,19 @@ async function handleRefundProcessed(
   const { reference } = event.data
 
   try {
+    if (isCapacityPurchaseReference(reference)) {
+      const { error: refundRpcErr } = await supabase.rpc('process_capacity_purchase_refund', {
+        p_reference: reference,
+      })
+      if (refundRpcErr) {
+        Sentry.captureException(refundRpcErr, {
+          extra: { reference, context: 'paystack_webhook_capacity_refund_rpc' },
+        })
+        return NextResponse.json({ error: 'Capacity refund processing failed' }, { status: 500 })
+      }
+      return NextResponse.json({ received: true }, { status: 200 })
+    }
+
     // 1. Look up the original payment
     const { data: payment, error: lookupError } = await supabase
       .from('payments')

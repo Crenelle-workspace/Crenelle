@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { fieldCls, labelCls, hintCls } from '@/lib/form-styles'
 import type { OrganizerPaymentSettings } from '@/lib/types'
 import { calculatePaymentBreakdown, formatKoboAsNGN } from '@/lib/paystack'
+import { DEFAULT_PLATFORM_FEE_CAP_KOBO, DEFAULT_PLATFORM_FEE_PERCENT } from '@/lib/pricing'
 
 interface Props {
   settings: OrganizerPaymentSettings | null
@@ -130,9 +131,11 @@ export function PaymentSettingsForm({ settings }: Props) {
     }
   }
 
-  const platformPercent = settings?.platform_fee_percent ?? 5
+  const platformPercent = settings?.platform_fee_percent ?? DEFAULT_PLATFORM_FEE_PERCENT
   const sampleKobo = (sampleTicketPriceNGN || 0) * 100
-  const breakdown = calculatePaymentBreakdown(sampleKobo, platformPercent)
+  const breakdown = calculatePaymentBreakdown(sampleKobo, platformPercent, 0, {
+    platformFeeCapKobo: DEFAULT_PLATFORM_FEE_CAP_KOBO,
+  })
 
   return (
     <div className="space-y-6 select-none">
@@ -353,7 +356,7 @@ export function PaymentSettingsForm({ settings }: Props) {
           <div className="grid grid-cols-1 gap-3 font-mono text-[11px] text-muted-foreground">
             {[
               { step: '01', text: 'Guest previews ticket fee and processing fees before paying.' },
-              { step: '02', text: `Crenelle adds a ${platformPercent}% platform fee plus Paystack gateway processing charges to the buyer total.` },
+              { step: '02', text: `Crenelle adds a ${platformPercent}% platform fee (capped at ₦10,000 per checkout) plus Paystack gateway processing charges to the buyer total.` },
               { step: '03', text: 'Total buyer price is rounded UP to the nearest ₦10 to avoid decimal numbers for bank transfers.' },
               { step: '04', text: 'You receive 100% of your set ticket price direct to your bank account.' },
               { step: '05', text: 'Paystack settles funds to your bank account on the next business day (T+1).' },

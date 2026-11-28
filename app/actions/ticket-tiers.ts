@@ -3,6 +3,13 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 
+function mapTierDbError(message: string): string {
+  if (message.includes('PAID_EVENT_REQUIRES_SUBACCOUNT')) {
+    return 'Connect and verify your payout bank account in Settings → Payments before adding paid tickets to a published event.'
+  }
+  return message
+}
+
 export async function createTier(
   eventId: string,
   name: string,
@@ -21,7 +28,7 @@ export async function createTier(
     currency: 'NGN',
   })
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapTierDbError(error.message) }
 
   revalidatePath(`/events/${eventId}`)
   return { success: true }
@@ -42,7 +49,7 @@ export async function updateTier(
     .update({ name, price, capacity, is_public: isPublic })
     .eq('id', tierId)
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapTierDbError(error.message) }
 
   revalidatePath(`/events/${eventId}`)
   return { success: true }
@@ -56,7 +63,7 @@ export async function softDeleteTier(tierId: string, eventId: string) {
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', tierId)
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapTierDbError(error.message) }
 
   revalidatePath(`/events/${eventId}`)
   return { success: true }
@@ -72,7 +79,7 @@ export async function fetchTiers(eventId: string) {
     .is('deleted_at', null)
     .order('created_at', { ascending: true })
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapTierDbError(error.message) }
   return { data }
 }
 
@@ -85,6 +92,6 @@ export async function fetchPerks(tierId: string) {
     .eq('tier_id', tierId)
     .order('sort_order', { ascending: true })
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapTierDbError(error.message) }
   return { data }
 }

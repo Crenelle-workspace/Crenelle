@@ -3,6 +3,7 @@ export type EventType = 'closed' | 'open'
 export type EmailTheme = 'classic' | 'boarding_pass' | 'minimal_mono' | 'luxe_dark' | 'bold_poster' | 'horizontal_pass'
 export type InvitationStatus = 'pending' | 'active' | 'cancelled' | 'checked_in' | 'expired'
 export type RegistrationStatus = 'pending' | 'accepted' | 'rejected' | 'waitlist'
+export type WaitlistReason = 'registration_cap' | 'free_seat_allowance'
 export type AttendeeSource = 'imported' | 'public_registration' | 'manual'
 
 export interface AgendaItem {
@@ -63,6 +64,17 @@ export interface Event {
   faqs?: FAQItem[] | null
   registration_questions?: RegistrationQuestion[] | null
   location_url?: string | null
+  pricing_version?: string
+  platform_fee_percent?: number
+  platform_fee_cap_kobo?: number | null
+  included_free_seats?: number | null
+  purchased_free_seats?: number
+  additional_seat_block_size?: number
+  additional_seat_block_price_kobo?: number
+  feature_entitlement?: 'core' | 'pro_event_pack' | 'enterprise'
+  fee_bearer?: 'buyer' | 'organizer'
+  currency?: string
+  pricing_effective_at?: string
   created_at: string
   updated_at: string
 }
@@ -75,6 +87,7 @@ export interface Attendee {
   phone: string | null
   source: AttendeeSource
   registration_status: RegistrationStatus | null
+  waitlist_reason?: WaitlistReason | null
   ticket_tier_id: string | null
   coupon_id?: string | null
   discount_kobo?: number | null
@@ -235,8 +248,15 @@ export interface Payment {
   paystack_reference: string
   paystack_transaction_id: number | null
   amount_kobo: number
+  ticket_value_kobo?: number | null
+  gross_checkout_surcharge_kobo?: number | null
   platform_fee_kobo: number | null
+  estimated_paystack_fee_kobo?: number | null
+  actual_paystack_fee_kobo?: number | null
+  net_crenelle_revenue_kobo?: number | null
   organiser_amount_kobo: number | null
+  fee_bearer?: 'buyer' | 'organizer'
+  pricing_version?: string | null
   currency: string
   status: PaymentStatus
   payer_email: string
@@ -259,6 +279,7 @@ export interface OrganizerPaymentSettings {
   account_name: string | null
   is_verified: boolean
   platform_fee_percent: number
+  custom_fee_override?: boolean
   connected_at: string | null
   created_at: string
   updated_at: string
@@ -266,11 +287,17 @@ export interface OrganizerPaymentSettings {
 
 export interface PaymentBreakdown {
   ticketFeeKobo: number
+  effectiveTicketValueKobo: number
+  grossCheckoutSurchargeKobo: number
   crenelleChargeKobo: number
   paystackFeeKobo: number
+  netCrenelleRevenueKobo: number
   totalAmountKobo: number
   organiserPayoutKobo: number
   platformFeePercent: number
+  platformFeeCapKobo: number | null
+  feeBearer: 'buyer' | 'organizer'
+  isPlatformFeeCapped: boolean
   discountKobo?: number
 }
 
@@ -311,6 +338,32 @@ export interface CouponValidationError {
 
 export type CouponValidationResult = CouponValidationSuccess | CouponValidationError
 
+
+export interface EventCapacityPurchase {
+  id: string
+  event_id: string
+  organizer_id: string
+  purchased_by: string
+  paystack_reference: string
+  paystack_transaction_id: number | null
+  blocks_purchased: number
+  seats_per_block: number
+  seats_added: number
+  unit_price_kobo: number
+  amount_kobo: number
+  estimated_paystack_fee_kobo: number
+  actual_paystack_fee_kobo: number | null
+  net_crenelle_revenue_kobo: number | null
+  currency: string
+  status: 'pending' | 'paid' | 'failed' | 'abandoned' | 'refunded'
+  payer_email: string
+  paystack_channel: PaymentChannel | null
+  metadata: Record<string, unknown> | null
+  webhook_received_at: string | null
+  paid_at: string | null
+  created_at: string
+  updated_at: string
+}
 
 // Paystack webhook payload shapes
 export interface PaystackWebhookEvent {

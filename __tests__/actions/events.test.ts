@@ -142,6 +142,20 @@ describe('updateEventStatus', () => {
     const result = await updateEventStatus('event-1', 'live')
     expect(result).toEqual({ error: 'Update error' })
   })
+
+  it('maps PAID_EVENT_REQUIRES_SUBACCOUNT trigger error to actionable Settings → Payments message', async () => {
+    mockCreateClient.mockResolvedValue({
+      from: vi.fn(() => {
+        const eqMock = vi.fn().mockResolvedValue({ error: { message: 'PAID_EVENT_REQUIRES_SUBACCOUNT' } })
+        return { update: vi.fn().mockReturnValue({ eq: eqMock }) }
+      }),
+    })
+
+    const result = await updateEventStatus('event-1', 'published')
+    expect(result).toEqual({
+      error: 'Connect and verify your payout bank account in Settings → Payments before publishing an event with paid tickets.',
+    })
+  })
 })
 
 // ── updateEvent ────────────────────────────────────────────────────────────

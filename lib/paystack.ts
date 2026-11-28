@@ -299,6 +299,12 @@ export async function resolveAccountNumber(
 }
 
 import type { PaymentBreakdown } from "./types";
+import {
+  DEFAULT_FEE_BEARER,
+  DEFAULT_PLATFORM_FEE_CAP_KOBO,
+  DEFAULT_PLATFORM_FEE_PERCENT,
+  type FeeBearer,
+} from "./pricing";
 
 /**
  * Calculate Paystack's transaction processing fee for NGN local payments in kobo.
@@ -321,29 +327,93 @@ const PAYSTACK_FLAT_THRESHOLD_KOBO = 250000; // ₦2,500 in kobo
 const PAYSTACK_FEE_CAP_KOBO = 200000; // ₦2,000 in kobo
 const ROUND_TO_KOBO = 1000; // ₦10 in kobo
 
+function grossUpPaystackOnly(baseAmountKobo: number): number {
+  let totalKobo = Math.ceil(baseAmountKobo / (1 - PAYSTACK_PERCENT));
+
+  if (totalKobo >= PAYSTACK_FLAT_THRESHOLD_KOBO) {
+    totalKobo = Math.ceil(
+      (baseAmountKobo + PAYSTACK_FLAT_KOBO) / (1 - PAYSTACK_PERCENT)
+    );
+  }
+
+  const rawPaystackFee = Math.round(totalKobo * PAYSTACK_PERCENT) + PAYSTACK_FLAT_KOBO;
+  if (rawPaystackFee > PAYSTACK_FEE_CAP_KOBO) {
+    totalKobo = baseAmountKobo + PAYSTACK_FEE_CAP_KOBO;
+  }
+
+  return Math.ceil(totalKobo / ROUND_TO_KOBO) * ROUND_TO_KOBO;
+}
+
 /**
  * Calculate the full payment breakdown:
- * - Ticket Fee (target organiser price)
- * - Crenelle Charge (total fee charged to buyer over ticket price)
- * - Paystack Fee (gateway processing fee estimated on total amount)
- * - Total Amount & Net Organiser Payout (organiser receives 100% of ticket price)
+ * - Ticket Fee & Effective Ticket Value (after coupon discount)
+ * - Gross Checkout Surcharge (total buyer uplift over effective ticket value)
+ * - Paystack Fee (gateway processing fee estimated on buyer total; capped at ₦2,000)
+ * - Net Crenelle Revenue (Crenelle's portion, capped separately at ₦10,000 by default)
+ * - Total Amount & Organiser Payout
  */
 export function calculatePaymentBreakdown(
   ticketFeeKobo: number,
-  platformFeePercent: number = 5,
+  platformFeePercent: number = DEFAULT_PLATFORM_FEE_PERCENT,
   discountKobo: number = 0,
+  options?: {
+    platformFeeCapKobo?: number | null;
+    feeBearer?: FeeBearer;
+  },
 ): PaymentBreakdown {
   const safeDiscountKobo = Math.max(0, discountKobo);
   const effectiveTicketFeeKobo = Math.max(0, ticketFeeKobo - safeDiscountKobo);
+  const platformFeeCapKobo =
+    options?.platformFeeCapKobo === undefined
+      ? DEFAULT_PLATFORM_FEE_CAP_KOBO
+      : options.platformFeeCapKobo;
+  const feeBearer: FeeBearer = options?.feeBearer ?? DEFAULT_FEE_BEARER;
 
   if (effectiveTicketFeeKobo <= 0) {
     return {
       ticketFeeKobo,
+      effectiveTicketValueKobo: 0,
+      grossCheckoutSurchargeKobo: 0,
       crenelleChargeKobo: 0,
       paystackFeeKobo: 0,
+      netCrenelleRevenueKobo: 0,
       totalAmountKobo: 0,
       organiserPayoutKobo: 0,
       platformFeePercent,
+      platformFeeCapKobo,
+      feeBearer,
+      isPlatformFeeCapped: false,
+      discountKobo: safeDiscountKobo,
+    };
+  }
+
+  if (feeBearer === "organizer") {
+    const totalAmountKobo = effectiveTicketFeeKobo;
+    const paystackFeeKobo = calculatePaystackFee(totalAmountKobo);
+    const rawPlatformFee = Math.round(effectiveTicketFeeKobo * (platformFeePercent / 100));
+    const isPlatformFeeCapped =
+      platformFeeCapKobo !== null && rawPlatformFee > platformFeeCapKobo;
+    const netCrenelleRevenueKobo = isPlatformFeeCapped
+      ? platformFeeCapKobo
+      : rawPlatformFee;
+    const organiserPayoutKobo = Math.max(
+      0,
+      effectiveTicketFeeKobo - netCrenelleRevenueKobo - paystackFeeKobo,
+    );
+
+    return {
+      ticketFeeKobo,
+      effectiveTicketValueKobo: effectiveTicketFeeKobo,
+      grossCheckoutSurchargeKobo: 0,
+      crenelleChargeKobo: 0,
+      paystackFeeKobo,
+      netCrenelleRevenueKobo,
+      totalAmountKobo,
+      organiserPayoutKobo,
+      platformFeePercent,
+      platformFeeCapKobo,
+      feeBearer,
+      isPlatformFeeCapped,
       discountKobo: safeDiscountKobo,
     };
   }
@@ -366,8 +436,6 @@ export function calculatePaymentBreakdown(
 
   // Pass 3: if the actual Paystack fee on this total exceeds ₦2,000 cap,
   // fee becomes fixed at cap — recalculate total accordingly.
-  // NOTE: use the fee formula directly on totalKobo (don't re-add PAYSTACK_FLAT_KOBO;
-  // Pass 2 already baked it in, and adding it again causes a spurious Pass 3 trigger).
   const rawPaystackFee = Math.round(totalKobo * PAYSTACK_PERCENT) + PAYSTACK_FLAT_KOBO;
   if (rawPaystackFee > PAYSTACK_FEE_CAP_KOBO) {
     totalKobo = Math.ceil(
@@ -376,20 +444,40 @@ export function calculatePaymentBreakdown(
   }
 
   // Round up to nearest ₦10 (1,000 kobo).
-  const totalAmountKobo =
-    Math.ceil(totalKobo / ROUND_TO_KOBO) * ROUND_TO_KOBO;
+  let totalAmountKobo = Math.ceil(totalKobo / ROUND_TO_KOBO) * ROUND_TO_KOBO;
+  let paystackFeeKobo = calculatePaystackFee(totalAmountKobo);
+  let impliedCrenelleNet = totalAmountKobo - effectiveTicketFeeKobo - paystackFeeKobo;
+  let isPlatformFeeCapped = false;
+
+  // Apply Crenelle's per-checkout platform fee cap separately from Paystack's processing fee.
+  // Note: grossUpPaystackOnly rounds totalAmountKobo up to the nearest ₦10 (1,000 kobo) so
+  // bank-transfer totals have clean Naira figures; if a percent coupon yields a non-₦10
+  // effective ticket price above the cap threshold, that ₦1–₦9 ceiling increment stays in
+  // impliedCrenelleNet so organiserPayoutKobo remains exact.
+  if (platformFeeCapKobo !== null && impliedCrenelleNet > platformFeeCapKobo) {
+    isPlatformFeeCapped = true;
+    const baseWithCap = effectiveTicketFeeKobo + platformFeeCapKobo;
+    totalAmountKobo = grossUpPaystackOnly(baseWithCap);
+    paystackFeeKobo = calculatePaystackFee(totalAmountKobo);
+    impliedCrenelleNet = totalAmountKobo - effectiveTicketFeeKobo - paystackFeeKobo;
+  }
 
   const organiserPayoutKobo = effectiveTicketFeeKobo;
-  const crenelleChargeKobo = totalAmountKobo - effectiveTicketFeeKobo;
-  const paystackFeeKobo = calculatePaystackFee(totalAmountKobo);
+  const grossCheckoutSurchargeKobo = totalAmountKobo - effectiveTicketFeeKobo;
 
   return {
     ticketFeeKobo,
-    crenelleChargeKobo,
+    effectiveTicketValueKobo: effectiveTicketFeeKobo,
+    grossCheckoutSurchargeKobo,
+    crenelleChargeKobo: grossCheckoutSurchargeKobo,
     paystackFeeKobo,
+    netCrenelleRevenueKobo: impliedCrenelleNet,
     totalAmountKobo,
     organiserPayoutKobo,
     platformFeePercent,
+    platformFeeCapKobo,
+    feeBearer,
+    isPlatformFeeCapped,
     discountKobo: safeDiscountKobo,
   };
 }

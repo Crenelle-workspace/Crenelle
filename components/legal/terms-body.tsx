@@ -16,7 +16,7 @@ import {
  * published, so there is deliberately only one copy of this text.
  */
 
-export const TERMS_LAST_UPDATED = "31 July 2026";
+export const TERMS_LAST_UPDATED = "28 November 2026";
 export const TERMS_CONTACT = COMPANY_SUPPORT_EMAIL;
 
 export function TermsBody() {
@@ -126,17 +126,30 @@ export function TermsBody() {
       <H3>6. Tickets, fees and payouts</H3>
       <P>
         <strong className="text-foreground">How money flows.</strong> Where you
-        charge for tickets, payments are collected by Paystack. Crenelle does not
-        hold customer funds as a deposit-taking institution, and card details never
-        pass through our systems. To receive revenue you must connect a bank account,
+        charge for tickets, payments are collected in Nigerian Naira (NGN) by Paystack.
+        Crenelle does not hold customer funds as a deposit-taking institution, and card
+        details never pass through our systems. Before publishing a paid event or
+        selling paid tickets, you must connect and verify a Nigerian bank account,
         which creates a Paystack sub-account in your name. You warrant that the
         account belongs to you or to the organisation you represent.
       </P>
       <P>
-        <strong className="text-foreground">Our fee.</strong> We deduct a platform
-        commission of 5% from each paid transaction. The rate applicable to your
-        account is shown in your payment settings. We may change our fees on 30
-        days&rsquo; written notice; changes do not apply to tickets already sold.
+        <strong className="text-foreground">Our fees.</strong> For paid admissions,
+        Crenelle charges a platform fee of 3% of the final discounted ticket value
+        (capped at ₦10,000 per checkout), plus Paystack&rsquo;s payment-processing fee.
+        By default, these checkout charges are added to the buyer&rsquo;s checkout
+        total so you receive your set ticket value after discounts. For newly created
+        events after the pricing effective date (following at least 30 days&rsquo;
+        notice to existing organisers), each event includes up to 100 confirmed
+        zero-value access seats for free, and additional zero-value capacity may be
+        purchased in blocks of 100 seats at ₦5,000 per block from your event
+        dashboard. Capacity blocks apply to the specific event for which they are
+        purchased, are non-transferable, and are non-refundable once any seat from the
+        purchased block has been issued; cancelling an unused entry credential releases
+        its seat count back into that event&rsquo;s available allowance. Events already published
+        before that effective date retain their grandfathered allowance. We may change
+        our fees on 30 days&rsquo; written notice; changes do not apply to tickets
+        already sold.
       </P>
       <P>
         <strong className="text-foreground">Payouts.</strong> The balance after our

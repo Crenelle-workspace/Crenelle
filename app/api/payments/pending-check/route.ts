@@ -35,20 +35,73 @@ export async function POST(request: NextRequest) {
   // 1. Find stuck pending payments (older than 15 minutes)
   const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString()
 
-  const { data: stuckPayments, error: fetchError } = await supabase
-    .from('payments')
-    .select('id, paystack_reference, amount_kobo, currency, attendee_id, event_id, ticket_tier_id, metadata')
-    .eq('status', 'pending')
-    .lt('created_at', cutoff)
-    .order('created_at', { ascending: true })
-    .limit(50)
+  const [{ data: stuckPayments, error: fetchError }, { data: stuckCapPurchases }] = await Promise.all([
+    supabase
+      .from('payments')
+      .select('id, paystack_reference, amount_kobo, currency, attendee_id, event_id, ticket_tier_id, metadata')
+      .eq('status', 'pending')
+      .lt('created_at', cutoff)
+      .order('created_at', { ascending: true })
+      .limit(50),
+    supabase
+      .from('event_capacity_purchases')
+      .select('id, paystack_reference')
+      .eq('status', 'pending')
+      .lt('created_at', cutoff)
+      .order('created_at', { ascending: true })
+      .limit(25),
+  ])
 
   if (fetchError) {
     Sentry.captureException(fetchError, { extra: { context: 'pending_check_fetch' } })
     return NextResponse.json({ error: 'Failed to fetch pending payments' }, { status: 500 })
   }
 
-  if (!stuckPayments || stuckPayments.length === 0) {
+  // Reconcile stuck capacity block purchases in parallel
+  const capacityResults: { reference: string; outcome: string }[] = []
+  if (stuckCapPurchases && stuckCapPurchases.length > 0) {
+    const capSettled = await Promise.allSettled(
+      stuckCapPurchases.map(async (cp) => {
+        const { data: txn, error: vErr } = await verifyTransaction(cp.paystack_reference)
+        if (vErr || !txn) return { reference: cp.paystack_reference, outcome: 'verify_error' }
+        if (txn.status === 'success') {
+          const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+            'process_capacity_purchase_success',
+            {
+              p_reference: cp.paystack_reference,
+              p_paystack_transaction_id: txn.id,
+              p_channel: txn.channel,
+              p_paid_at: txn.paid_at ?? new Date().toISOString(),
+              p_amount_kobo: txn.amount,
+              p_paystack_fee_kobo: typeof txn.fees === 'number' ? txn.fees : null,
+            }
+          )
+          if (rpcErr) return { reference: cp.paystack_reference, outcome: 'rpc_error' }
+          return {
+            reference: cp.paystack_reference,
+            outcome: `capacity_${(rpcRes as { outcome?: string } | null)?.outcome ?? 'credited'}`,
+          }
+        }
+        if (txn.status === 'failed' || txn.status === 'abandoned') {
+          await supabase
+            .from('event_capacity_purchases')
+            .update({
+              status: txn.status === 'abandoned' ? 'abandoned' : 'failed',
+              webhook_received_at: new Date().toISOString(),
+            })
+            .eq('paystack_reference', cp.paystack_reference)
+            .eq('status', 'pending')
+          return { reference: cp.paystack_reference, outcome: txn.status }
+        }
+        return { reference: cp.paystack_reference, outcome: 'still_pending' }
+      })
+    )
+    for (const r of capSettled) {
+      if (r.status === 'fulfilled') capacityResults.push(r.value)
+    }
+  }
+
+  if ((!stuckPayments || stuckPayments.length === 0) && capacityResults.length === 0) {
     return NextResponse.json({ message: 'No stuck pending payments found', processed: 0 })
   }
 
@@ -60,7 +113,7 @@ export async function POST(request: NextRequest) {
   const BATCH_SIZE = 10
   const results: { reference: string; outcome: string }[] = []
 
-  const batches = chunk(stuckPayments, BATCH_SIZE)
+  const batches = chunk(stuckPayments ?? [], BATCH_SIZE)
 
   for (const batch of batches) {
     const batchResults = await Promise.allSettled(
@@ -83,8 +136,8 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     message: 'Pending check complete',
-    total: stuckPayments.length,
-    results,
+    total: (stuckPayments?.length ?? 0) + capacityResults.length,
+    results: [...results, ...capacityResults],
   })
 }
 
@@ -125,6 +178,7 @@ async function processOnePayment(
         p_channel:                 txn.channel,
         p_paid_at:                 txn.paid_at ?? new Date().toISOString(),
         p_amount_kobo:             txn.amount,
+        p_paystack_fee_kobo:       typeof txn.fees === 'number' ? txn.fees : null,
       })
 
       if (rpcError) {

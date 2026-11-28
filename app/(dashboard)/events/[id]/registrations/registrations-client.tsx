@@ -21,8 +21,11 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { SectionHeader } from '@/components/section-header'
 import { EmptyState } from '@/components/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SeatAllowanceCard } from '@/components/capacity/seat-allowance-card'
+import { BuyCapacityModal } from '@/components/capacity/buy-capacity-modal'
+import { FREE_SEAT_ALLOWANCE_ERROR_CODE, type SeatAllowanceExceededDetails } from '@/lib/seat-allowance'
 import { toast } from 'sonner'
-import type { Event, TicketTier, RegistrationQuestion } from '@/lib/types'
+import type { Event, TicketTier, RegistrationQuestion, WaitlistReason } from '@/lib/types'
 
 interface Registration {
   id: string
@@ -31,6 +34,7 @@ interface Registration {
   email: string
   phone: string | null
   status: 'pending' | 'accepted' | 'rejected' | 'waitlist'
+  waitlist_reason?: WaitlistReason | null
   created_at: string
   ticket_tier?: TicketTier | null
   payment_status?: 'paid' | 'pending' | 'failed' | 'refunded' | 'abandoned' | 'unpaid' | 'free'
@@ -45,6 +49,7 @@ interface AttendeeRow {
   email: string
   phone: string | null
   registration_status: Registration['status']
+  waitlist_reason?: WaitlistReason | null
   created_at: string
   ticket_tier?: TicketTier | null
   payments?: { status: string; created_at: string }[]
@@ -86,6 +91,33 @@ export default function RegistrationsPage({
   // Answers sheet state
   const [answersTarget, setAnswersTarget] = useState<Registration | null>(null)
   const [eventQuestions, setEventQuestions] = useState<RegistrationQuestion[]>([])
+  const [capacityModal, setCapacityModal] = useState<{
+    open: boolean
+    blocks: number
+    blockSize?: number
+    blockPriceKobo?: number
+    message: string | null
+  }>({ open: false, blocks: 1, message: null })
+
+  function promptCapacityIfExceeded(result: unknown): result is SeatAllowanceExceededDetails {
+    if (
+      result &&
+      typeof result === 'object' &&
+      'code' in result &&
+      (result as { code?: string }).code === FREE_SEAT_ALLOWANCE_ERROR_CODE
+    ) {
+      const details = result as SeatAllowanceExceededDetails
+      setCapacityModal({
+        open: true,
+        blocks: details.blocksNeeded,
+        blockSize: details.blockSize,
+        blockPriceKobo: details.blockPriceKobo,
+        message: details.error,
+      })
+      return true
+    }
+    return false
+  }
 
   const loadData = useCallback(async () => {
     try {
@@ -141,6 +173,7 @@ export default function RegistrationsPage({
           email: a.email,
           phone: a.phone,
           status: a.registration_status,
+          waitlist_reason: a.waitlist_reason ?? null,
           created_at: a.created_at,
           ticket_tier: a.ticket_tier ?? null,
           payment_status: paymentStatus,
@@ -189,6 +222,10 @@ export default function RegistrationsPage({
     setIsSubmitting(true)
     try {
       const result = await acceptRegistration(acceptTarget.id, eventId)
+      if (promptCapacityIfExceeded(result)) {
+        setAcceptTarget(null)
+        return
+      }
       if (result?.error) {
         toast.error(result.error)
       } else if (result?.warning) {
@@ -265,6 +302,9 @@ export default function RegistrationsPage({
     setResendingId(reg.id)
     try {
       const result = await resendAttendeePass(reg.id, eventId)
+      if (promptCapacityIfExceeded(result)) {
+        return
+      }
       if (result?.error) {
         toast.error(result.error)
       } else if (result?.warning) {
@@ -287,6 +327,9 @@ export default function RegistrationsPage({
     setPromotingId(reg.id)
     try {
       const result = await promoteFromWaitlist(reg.id, eventId)
+      if (promptCapacityIfExceeded(result)) {
+        return
+      }
       if (result?.error) toast.error(result.error)
       else {
         toast.success(`${reg.full_name} moved to pending`)
@@ -304,6 +347,10 @@ export default function RegistrationsPage({
     setIsSubmitting(true)
     try {
       const res = await bulkAcceptRegistrations(selectedIds, eventId)
+      if (promptCapacityIfExceeded(res)) {
+        setBulkAcceptOpen(false)
+        return
+      }
       if (res?.error) {
         toast.error(res.error)
       } else {
@@ -584,6 +631,10 @@ export default function RegistrationsPage({
         </div>
       )}
 
+      {canManageGuests && (
+        <SeatAllowanceCard eventId={eventId} variant="banner" refreshSignal={counts.accepted} />
+      )}
+
       {/* Filters & Selection Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6">
         <div className="flex gap-0 border border-border/40 rounded-xl overflow-x-auto max-w-full no-scrollbar shrink-0">
@@ -753,12 +804,17 @@ export default function RegistrationsPage({
                       {reg.payment_status}
                     </span>
                   </div>
-                  <div className="flex justify-center">
+                  <div className="flex flex-col items-center gap-1">
                     <span
                       className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border text-center w-23 truncate ${statusBadge(reg.status)}`}
                     >
                       {reg.status}
                     </span>
+                    {reg.status === 'waitlist' && reg.waitlist_reason === 'free_seat_allowance' && (
+                      <span className="font-mono text-[9px] font-bold uppercase tracking-tight text-copper">
+                        Needs Seats
+                      </span>
+                    )}
                   </div>
                   <span className="font-sans text-xs text-muted-foreground whitespace-nowrap text-right pr-2">
                     {new Date(reg.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
@@ -903,6 +959,11 @@ export default function RegistrationsPage({
                           <span className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border text-center ${statusBadge(reg.status)}`}>
                             {reg.status}
                           </span>
+                          {reg.status === 'waitlist' && reg.waitlist_reason === 'free_seat_allowance' && (
+                            <span className="font-mono text-[9px] font-bold uppercase tracking-tight px-2 py-0.5 rounded-full border border-copper/40 bg-copper/10 text-copper">
+                              Needs Seats
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1246,6 +1307,17 @@ export default function RegistrationsPage({
           </>
         )}
       </div>
+      {canManageGuests && (
+        <BuyCapacityModal
+          open={capacityModal.open}
+          onOpenChange={(open) => setCapacityModal((prev) => ({ ...prev, open }))}
+          eventId={eventId}
+          initialBlocks={capacityModal.blocks}
+          blockSize={capacityModal.blockSize}
+          blockPriceKobo={capacityModal.blockPriceKobo}
+          reasonMessage={capacityModal.message}
+        />
+      )}
     </div>
   )
 }

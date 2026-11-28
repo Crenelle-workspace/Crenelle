@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { resolveAccountNumber, createSubaccount, updateSubaccount } from '@/lib/paystack'
+import { DEFAULT_PLATFORM_FEE_PERCENT } from '@/lib/pricing'
 import { checkRateLimitAsync } from '@/lib/rate-limit'
 import * as Sentry from '@sentry/nextjs'
 
@@ -18,9 +19,10 @@ import * as Sentry from '@sentry/nextjs'
  *
  *   Step 2 (connect):   { action: 'connect', account_number, bank_code, bank_name, business_name }
  *     → Creates (or updates) the Paystack subaccount and saves to organizer_payment_settings
+ *       (preserving custom_fee_override rates when present)
  *
- *   Step 3 (update):    { action: 'update' }
- *     → Re-syncs percentage_charge on the existing subaccount to match PAYSTACK_PLATFORM_FEE_PERCENT
+ *   Step 3 (update):    { action: 'update', account_number, bank_code }
+ *     → Re-syncs percentage_charge on the existing subaccount to match effective rate
  */
 export async function POST(request: NextRequest) {
   // Auth check — must be a logged-in organiser
@@ -94,21 +96,23 @@ export async function POST(request: NextRequest) {
     }
 
     const adminSupabase = createAdminClient()
-    const platformFeePercent = parseFloat(process.env.PAYSTACK_PLATFORM_FEE_PERCENT ?? '5')
+
+    // ── Idempotency guard + custom_fee_override preservation ──
+    const { data: existing } = await adminSupabase
+      .from('organizer_payment_settings')
+      .select('paystack_subaccount_code, platform_fee_percent, custom_fee_override')
+      .eq('organizer_id', user.id)
+      .maybeSingle()
+
+    const hasCustomOverride = existing?.custom_fee_override === true
+    const platformFeePercent =
+      hasCustomOverride && typeof existing?.platform_fee_percent === 'number'
+        ? Number(existing.platform_fee_percent)
+        : DEFAULT_PLATFORM_FEE_PERCENT
 
     // IMPORTANT: In Paystack, percentage_charge = the main account's (Crenelle's) cut.
     // The subaccount automatically receives the remainder (100% - percentage_charge).
-    // e.g. percentage_charge: 5 → Crenelle keeps 5%, organiser receives 95%.
     const crenellePercent = platformFeePercent
-
-    // ── Idempotency guard: reuse existing subaccount if one exists ──
-    // Check if this organiser already has a subaccount in our DB.
-    // If they do, update it on Paystack (PUT) rather than creating a duplicate (POST).
-    const { data: existing } = await adminSupabase
-      .from('organizer_payment_settings')
-      .select('paystack_subaccount_code')
-      .eq('organizer_id', user.id)
-      .maybeSingle()
 
     let subaccountCode: string
     let subaccountBusinessName: string
@@ -179,6 +183,7 @@ export async function POST(request: NextRequest) {
           account_name: subaccountBusinessName,
           is_verified: true,
           platform_fee_percent: platformFeePercent,
+          custom_fee_override: hasCustomOverride,
           connected_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
@@ -206,17 +211,11 @@ export async function POST(request: NextRequest) {
   // ── Step 3: Update an existing subaccount (fix inverted percentage_charge) ─
   if (action === 'update') {
     const adminSupabase = createAdminClient()
-    const platformFeePercent = parseFloat(process.env.PAYSTACK_PLATFORM_FEE_PERCENT ?? '5')
-    // IMPORTANT: In Paystack, percentage_charge = the main account's (Crenelle's) cut.
-    // The subaccount automatically receives the remainder (100% - percentage_charge).
-    // e.g. percentage_charge: 5 → Crenelle keeps 5%, organiser receives 95%.
-    const crenellePercent = platformFeePercent
-    const organiserPercent = 100 - platformFeePercent
 
-    // Fetch the organiser's current subaccount code from DB
+    // Fetch the organiser's current subaccount code & custom rate from DB
     const { data: paySettings, error: settingsError } = await adminSupabase
       .from('organizer_payment_settings')
-      .select('paystack_subaccount_code')
+      .select('paystack_subaccount_code, platform_fee_percent, custom_fee_override')
       .eq('organizer_id', user.id)
       .maybeSingle()
 
@@ -226,6 +225,13 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       )
     }
+
+    const platformFeePercent =
+      paySettings.custom_fee_override === true && typeof paySettings.platform_fee_percent === 'number'
+        ? Number(paySettings.platform_fee_percent)
+        : DEFAULT_PLATFORM_FEE_PERCENT
+    const crenellePercent = platformFeePercent
+    const organiserPercent = 100 - platformFeePercent
 
     const { data: updated, error: updateError } = await updateSubaccount(
       paySettings.paystack_subaccount_code,

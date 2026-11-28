@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { updateEventStatus } from '@/app/actions/events'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
@@ -26,6 +27,7 @@ export function StatusChangeDialog({
   const [selected, setSelected] = useState(currentStatus)
   const [isPending, startTransition] = useTransition()
   const isSubmitting = useRef(false)
+  const router = useRouter()
 
   if (!open) return null
 
@@ -36,7 +38,19 @@ export function StatusChangeDialog({
       try {
         const result = await updateEventStatus(eventId, selected)
         if (result?.error) {
-          toast.error(result.error)
+          if (result.error.includes('Settings → Payments')) {
+            toast.error(result.error, {
+              action: {
+                label: 'Go to Payments',
+                onClick: () => {
+                  onOpenChange(false)
+                  router.push('/settings/payments')
+                },
+              },
+            })
+          } else {
+            toast.error(result.error)
+          }
         } else {
           toast.success(`Status updated to ${selected}`)
           onOpenChange(false)
