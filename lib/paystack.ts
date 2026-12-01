@@ -590,3 +590,39 @@ export async function getSettlementTransactions(
   );
 }
 
+// ── Refund Types & API ─────────────────────────────────────────
+
+export interface PaystackRefundParams {
+  transaction: string; // Paystack transaction reference or ID
+  amount?: number; // Optional partial refund amount in kobo
+  currency?: string;
+  customer_note?: string;
+  merchant_note?: string;
+}
+
+export interface PaystackRefundResponse {
+  id: number;
+  status: string;
+  amount: number; // in kobo
+  currency: string;
+  transaction: {
+    reference: string;
+    id: number;
+  };
+}
+
+/**
+ * Issue a full or partial refund via Paystack REST API: POST /refund.
+ */
+export async function createRefund(
+  params: PaystackRefundParams,
+): Promise<
+  | { data: PaystackRefundResponse; error: null }
+  | { data: null; error: string }
+> {
+  return paystackFetch<PaystackRefundResponse>("/refund", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+

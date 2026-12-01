@@ -1,8 +1,7 @@
 import React from 'react'
 import { NextRequest, NextResponse } from 'next/server'
 import { renderToBuffer } from '@react-pdf/renderer'
-import { createClient } from '@/lib/supabase/server'
-import { isAdminEmail } from '@/lib/admin'
+import { requireAdminApi } from '@/lib/admin'
 import { fetchRevenueStats } from '@/lib/supabase/revenue-stats'
 import { AdminRevenueReport } from '@/components/admin-revenue-pdf'
 
@@ -14,15 +13,8 @@ function formatMoney(kobo: number, currency: string = 'NGN'): string {
 }
 
 export async function GET(request: NextRequest) {
-  // ── Auth Guard ──────────────────────────────────────────────
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user || !isAdminEmail(user.email)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const { errorResponse } = await requireAdminApi()
+  if (errorResponse) return errorResponse
 
   // ── Query Params — validated against allowlists ─────────────
   const searchParams = request.nextUrl.searchParams
