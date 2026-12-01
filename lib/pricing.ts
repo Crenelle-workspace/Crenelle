@@ -22,6 +22,18 @@ export const DEFAULT_FEATURE_ENTITLEMENT: FeatureEntitlement = 'core'
 export const DEFAULT_CURRENCY = 'NGN' as const
 export const SUPPORTED_PAID_CURRENCIES = ['NGN'] as const
 
+export const PRO_EVENT_PACK_PRICE_KOBO = 2_000_000 // ₦20,000 per event (planned)
+export const PRO_EVENT_PACK_FEATURES = [
+  'White-label registration pages and QR passes',
+  'Removal of Crenelle branding',
+  'Organiser logo and custom brand colours throughout',
+  'Custom event domain',
+  'Verified custom email sending domain',
+  'Scheduled & segmented email campaigns',
+  'Extended audit & reporting retention',
+  'Priority event-day support & automation integrations',
+] as const
+
 export interface EventPricingSnapshot {
   pricing_version: string
   platform_fee_percent: number

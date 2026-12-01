@@ -24,6 +24,7 @@ import { EventStatusBadge } from './event-status-badge'
 import { ReadOnlyPill } from '@/components/read-only-pill'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SeatAllowanceCard } from '@/components/capacity/seat-allowance-card'
+import { ProPackCard } from '@/components/capacity/pro-pack-card'
 
 export default function EventOverviewPage() {
   const { id } = useParams<{ id: string }>()
@@ -890,11 +891,17 @@ export default function EventOverviewPage() {
 
         {/* ── Free / Complimentary Seat Allowance Card (Organizers & Co-Organizers) ── */}
         {(role === 'owner' || role === 'co_organiser') && (
-          <SeatAllowanceCard
-            eventId={id}
-            variant="card"
-            refreshSignal={(event.purchased_free_seats ?? 0) + regCounts.accepted}
-          />
+          <>
+            <SeatAllowanceCard
+              eventId={id}
+              variant="card"
+              refreshSignal={(event.purchased_free_seats ?? 0) + regCounts.accepted}
+            />
+            <ProPackCard
+              entitlement={event.feature_entitlement}
+              eventName={event.name}
+            />
+          </>
         )}
 
         {/* ── Revenue Summary Card (only when paid tickets exist) ── */}

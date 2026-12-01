@@ -9,6 +9,8 @@ import {
   MapPin,
   Mail,
   MessageCircle,
+  Check,
+  Sparkles,
 } from "lucide-react";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteFooter } from "@/components/landing/site-footer";
@@ -150,6 +152,87 @@ export default function AboutPage() {
           </div>
         </section>
 
+        {/* ── HOW CRENELLE SCALES WITH YOU ── */}
+        <section className="space-y-10 max-w-5xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto space-y-3">
+            <h2 className="text-3xl md:text-4xl font-black text-foreground tracking-tight">
+              How Crenelle Is Built to Scale With You
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Every host gets the complete access and ticketing engine upfront — with optional white-label expansion on the horizon.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="rounded-3xl border border-border/50 bg-card/50 backdrop-blur-xl p-8 flex flex-col justify-between space-y-6">
+              <div className="space-y-4">
+                <span className="inline-block font-mono text-[10px] uppercase tracking-widest text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full font-bold">
+                  Crenelle Core · Included on Every Event
+                </span>
+                <h3 className="text-xl font-bold text-foreground">
+                  One Transparent Engine, Zero Subscriptions
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Start free with 100 confirmed seats and add 100-seat blocks for ₦5,000 when scaling free or complimentary lists. Paid tickets run on a 3% platform fee (capped at ₦10,000) plus Paystack processing with direct NGN payouts.
+                </p>
+                <ul className="space-y-2 text-xs text-foreground/90 pt-1">
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>QR passes, browser scanner links &amp; co-host roles included</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Custom registration questions, waitlists, coupons &amp; exports</span>
+                  </li>
+                </ul>
+              </div>
+              <div>
+                <Link
+                  href="/pricing"
+                  className="inline-flex items-center gap-2 rounded-full bg-foreground text-background px-5 py-2.5 text-xs font-bold hover:bg-copper hover:text-white transition-colors"
+                >
+                  Explore Pricing
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-copper/40 bg-linear-to-br from-copper/10 via-card/60 to-card/50 backdrop-blur-xl p-8 flex flex-col justify-between space-y-6">
+              <div className="space-y-4">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-copper bg-copper/15 border border-copper/30 px-3 py-1 rounded-full font-bold">
+                  <Sparkles className="w-3 h-3" />
+                  Professional Event Pack · Coming Soon — ₦20,000 / event
+                </span>
+                <h3 className="text-xl font-bold text-foreground">
+                  Optional White-Label Branding for Flagship Gatherings
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Built strictly as an additive per-event upgrade without ever paywalling Core tools — crafted for organisers who want full brand ownership across registration, emails, and passes.
+                </p>
+                <ul className="space-y-2 text-xs text-foreground/90 pt-1">
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-copper shrink-0" />
+                    <span>White-label registration &amp; passes with Crenelle branding removed</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-copper shrink-0" />
+                    <span>Custom domains, verified custom sending domains &amp; scheduled campaigns</span>
+                  </li>
+                </ul>
+              </div>
+              <div>
+                <Link
+                  href="/pricing#professional-event-pack"
+                  className="inline-flex items-center gap-2 rounded-full border border-copper/40 bg-copper/10 text-copper px-5 py-2.5 text-xs font-bold hover:bg-copper hover:text-white transition-colors"
+                >
+                  Preview Pro Pack
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ── TEAM & FOUNDERS SECTION ── */}
         <section className="space-y-10">
           <div className="text-center max-w-2xl mx-auto space-y-3">
@@ -223,9 +306,9 @@ export default function AboutPage() {
                 href="https://wa.me/2349014724115"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors"
               >
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 WhatsApp
               </a>
             </div>

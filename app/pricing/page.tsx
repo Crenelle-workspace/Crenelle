@@ -6,10 +6,12 @@ import {
   ShieldCheck,
   CreditCard,
   Building2,
+  Sparkles,
 } from "lucide-react";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { PricingCalculator } from "@/components/pricing/pricing-calculator";
+import { PRO_EVENT_PACK_FEATURES } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Pricing — Simple Event Ticketing & Capacity | Crenelle",
@@ -228,6 +230,56 @@ export default function PricingPage() {
               </table>
             </div>
           </div>
+        </section>
+
+        {/* ── PROFESSIONAL EVENT PACK (COMING SOON) ── */}
+        <section
+          id="professional-event-pack"
+          className="w-full max-w-5xl mx-auto scroll-mt-28 rounded-3xl border border-copper/40 bg-linear-to-br from-copper/10 via-card/60 to-card/50 backdrop-blur-xl p-8 md:p-10 space-y-6 shadow-xl"
+        >
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-border/40 pb-6">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-copper bg-copper/15 border border-copper/30 px-3 py-1 rounded-full font-bold">
+                <Sparkles className="w-3 h-3" />
+                Optional Add-On · Coming Soon
+              </span>
+              <h3 className="text-2xl md:text-3xl font-black text-foreground">
+                Professional Event Pack
+              </h3>
+              <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
+                Additive white-label and campaign tools for flagship events — never locks or removes anything in Crenelle Core.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end gap-3 shrink-0">
+              <div className="md:text-right">
+                <span className="text-3xl font-black text-foreground">₦20,000</span>
+                <span className="block font-mono text-[11px] text-muted-foreground">
+                  / event (planned)
+                </span>
+              </div>
+              <Link
+                href="mailto:support@crenelle.org?subject=Professional%20Event%20Pack%20Early%20Access%20-%20Crenelle"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-copper text-white px-6 py-3 text-xs font-bold hover:bg-copper-light transition-colors shrink-0 shadow-md"
+              >
+                Request Early Access
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+            {PRO_EVENT_PACK_FEATURES.map((feature) => (
+              <div key={feature} className="flex items-start gap-2.5 text-foreground/90">
+                <Sparkles className="w-4 h-4 text-copper shrink-0 mt-0.5" />
+                <span>{feature}</span>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] font-mono text-muted-foreground pt-2 border-t border-border/30">
+            Available as an optional per-event upgrade once released. Every Core capability stays included across Free, Paid, and Mixed events.
+          </p>
         </section>
 
         {/* ── MANAGED & ENTERPRISE SERVICES ── */}
