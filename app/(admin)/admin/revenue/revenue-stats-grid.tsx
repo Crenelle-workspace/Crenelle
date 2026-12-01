@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
+import Link from 'next/link'
 import {
   DollarSign,
   TrendingUp,
@@ -475,12 +476,20 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-border/40 mt-6">
+          <div className="pt-4 border-t border-border/40 mt-6 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-sans text-xs text-muted-foreground">Total Settled Volume</span>
               <span className="font-display text-base font-bold text-foreground">
                 ₦{stats.settlementSummary.totalSettledAmount.toLocaleString()}
               </span>
+            </div>
+            <div className="flex justify-end">
+              <Link
+                href="/admin/payments?tab=settlements"
+                className="font-mono text-[10px] font-bold uppercase tracking-wider text-copper hover:underline"
+              >
+                Manage Settlements →
+              </Link>
             </div>
           </div>
         </div>
@@ -596,7 +605,14 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
                 {stats.topEvents.map((evt, idx) => (
                   <tr key={evt.eventId} className="hover:bg-stone-100/60 dark:hover:bg-copper/5 transition-colors">
                     <td className="py-3 px-4 font-mono font-bold text-copper">#{idx + 1}</td>
-                    <td className="py-3 px-4 font-semibold text-stone-900 dark:text-stone-100">{evt.eventTitle}</td>
+                    <td className="py-3 px-4 font-semibold text-stone-900 dark:text-stone-100">
+                      <Link
+                        href={`/admin/events?eventId=${evt.eventId}`}
+                        className="hover:text-copper hover:underline transition-colors"
+                      >
+                        {evt.eventTitle}
+                      </Link>
+                    </td>
                     <td className="py-3 px-4 text-center font-mono font-medium text-stone-800 dark:text-stone-300">{evt.ticketsSold}</td>
                     <td className="py-3 px-4 text-right font-mono font-semibold text-stone-900 dark:text-stone-200">
                       {formatMoney(evt.gmvKobo, evt.currency)}
@@ -622,11 +638,19 @@ export function RevenueStatsGrid({ initialStats }: RevenueStatsGridProps) {
 
       {/* ── Section 4: Platform Tax Estimation & Compliance Panel ── */}
       <div className="bg-card/40 backdrop-blur-xl border border-copper/30 rounded-3xl p-6 shadow-2xl">
-        <div className="flex items-center gap-2 mb-4">
-          <Scale className="size-4 text-copper" />
-          <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
-            Tax Estimation & Statutory Projections (NGN Rules)
-          </h2>
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <Scale className="size-4 text-copper" />
+            <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
+              Tax Estimation & Statutory Projections (NGN Rules)
+            </h2>
+          </div>
+          <Link
+            href="/admin/settings"
+            className="font-mono text-[10px] font-bold uppercase tracking-wider text-copper hover:underline shrink-0"
+          >
+            Edit Tax Rates →
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
