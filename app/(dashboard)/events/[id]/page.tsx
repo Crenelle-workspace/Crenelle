@@ -1,9 +1,30 @@
 'use client'
 
 import { useState, useEffect, useRef, useTransition } from 'react'
+import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { Pencil, Trash2, Save, X, Copy, Check, Lock, Globe, Mail, Send, Image as ImageIcon, TrendingUp, Loader2 } from 'lucide-react'
-import { updateEvent, deleteEvent } from '@/app/actions/events'
+import {
+  Pencil,
+  Trash2,
+  Save,
+  X,
+  Copy,
+  Check,
+  Lock,
+  Globe,
+  Mail,
+  Send,
+  Image as ImageIcon,
+  TrendingUp,
+  Loader2,
+  CheckCircle2,
+  Circle,
+  ExternalLink,
+  AlertTriangle,
+  Sparkles,
+  ArrowRight,
+} from 'lucide-react'
+import { updateEvent, deleteEvent, updateEventStatus } from '@/app/actions/events'
 import { sendReminderEmails } from '@/app/actions/registrations'
 import { Button } from '@/components/ui/button'
 import { DeleteEventDialog } from '@/components/delete-event-dialog'
@@ -35,6 +56,7 @@ export default function EventOverviewPage() {
   const [error, setError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
+  const [updatingStatus, setUpdatingStatus] = useState(false)
   const [editEventType, setEditEventType] = useState<'closed' | 'open'>('closed')
   const [editTimezone, setEditTimezone] = useState('Africa/Lagos')
   const [showTzPicker, setShowTzPicker] = useState(false)
@@ -57,8 +79,12 @@ export default function EventOverviewPage() {
     guestCount: number
   } | null>(null)
 
-  // Registration counts for open events
+  // Counts for checklist & stats
   const [regCounts, setRegCounts] = useState({ pending: 0, accepted: 0, rejected: 0 })
+  const [confirmedGuestCount, setConfirmedGuestCount] = useState(0)
+  const [activeScannerCount, setActiveScannerCount] = useState(0)
+  const [tierCount, setTierCount] = useState(0)
+
   const [canEdit, setCanEdit] = useState(false)
   const [canRemind, setCanRemind] = useState(false)
   const [role, setRole] = useState<'owner' | 'co_organiser' | 'scanner_manager' | 'viewer' | null>(null)
@@ -112,7 +138,6 @@ export default function EventOverviewPage() {
       if (data) {
         setEvent(data)
 
-        // Resolve current user to check if they are the owner or co-host member
         const { data: { user } } = await supabase.auth.getUser()
         if (user) {
           if (data.organizer_id === user.id) {
@@ -136,7 +161,6 @@ export default function EventOverviewPage() {
           }
         }
 
-        // Do not overwrite active form edits if the user is currently editing
         if (!editingRef.current) {
           setEditEventType(data.event_type || 'closed')
           setEditTimezone(data.timezone || 'Africa/Lagos')
@@ -158,26 +182,51 @@ export default function EventOverviewPage() {
       if (data) setProfilesList(data)
     }
 
-    async function loadRegCounts() {
-      const { data } = await supabase
-        .from('attendees')
-        .select('registration_status')
-        .eq('event_id', id)
-        .eq('source', 'public_registration')
-      if (data) {
+    async function loadCounts() {
+      const [
+        { data: regData },
+        { count: invCount },
+        { count: scCount },
+        { count: tCount },
+      ] = await Promise.all([
+        supabase
+          .from('attendees')
+          .select('registration_status')
+          .eq('event_id', id)
+          .eq('source', 'public_registration'),
+        supabase
+          .from('invitations')
+          .select('id', { count: 'exact', head: true })
+          .eq('event_id', id)
+          .neq('status', 'cancelled'),
+        supabase
+          .from('scanner_links')
+          .select('id', { count: 'exact', head: true })
+          .eq('event_id', id)
+          .eq('is_active', true),
+        supabase
+          .from('ticket_tiers')
+          .select('id', { count: 'exact', head: true })
+          .eq('event_id', id)
+          .is('deleted_at', null),
+      ])
+
+      if (regData) {
         setRegCounts({
-          pending: data.filter(r => r.registration_status === 'pending').length,
-          accepted: data.filter(r => r.registration_status === 'accepted').length,
-          rejected: data.filter(r => r.registration_status === 'rejected').length,
+          pending: regData.filter((r) => r.registration_status === 'pending').length,
+          accepted: regData.filter((r) => r.registration_status === 'accepted').length,
+          rejected: regData.filter((r) => r.registration_status === 'rejected').length,
         })
       }
+      setConfirmedGuestCount(invCount ?? 0)
+      setActiveScannerCount(scCount ?? 0)
+      setTierCount(tCount ?? 0)
     }
 
     loadEvent()
     loadProfiles()
-    loadRegCounts()
+    loadCounts()
 
-    // Load revenue summary for paid events
     async function loadRevenue() {
       const { data } = await supabase
         .from('payments')
@@ -195,13 +244,17 @@ export default function EventOverviewPage() {
     }
     loadRevenue()
 
-    // Realtime subscription below drives updates; poll is a slow safety net (was 10s).
-    const poll = setInterval(() => { loadEvent(); loadRegCounts() }, 60000)
+    const poll = setInterval(() => {
+      loadEvent()
+      loadCounts()
+    }, 60000)
 
     const channel = supabase
       .channel(`event-detail-${id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'events', filter: `id=eq.${id}` }, () => loadEvent())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendees', filter: `event_id=eq.${id}` }, () => loadRegCounts())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendees', filter: `event_id=eq.${id}` }, () => loadCounts())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invitations', filter: `event_id=eq.${id}` }, () => loadCounts())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'scanner_links', filter: `event_id=eq.${id}` }, () => loadCounts())
       .subscribe()
 
     return () => {
@@ -210,59 +263,72 @@ export default function EventOverviewPage() {
     }
   }, [id])
 
-  if (!event) return (
-    <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-pulse">
-      {/* Left Column Skeleton */}
-      <div className="lg:col-span-7 xl:col-span-8 space-y-6">
-        <div className="brutalist-card">
-          {/* Card header */}
-          <div className="flex items-center justify-between mb-8 pb-6 border-b-2 border-foreground/20">
-            <Skeleton className="h-4 w-28" />
-            <div className="flex gap-2">
-              <Skeleton className="h-9 w-20" />
-              <Skeleton className="h-9 w-16" />
-              <Skeleton className="h-9 w-20" />
+  if (!event) {
+    return (
+      <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-pulse">
+        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+          <div className="brutalist-card">
+            <div className="flex items-center justify-between mb-8 pb-6 border-b border-border/40">
+              <Skeleton className="h-4 w-28" />
+              <div className="flex gap-2">
+                <Skeleton className="h-9 w-20" />
+                <Skeleton className="h-9 w-16" />
+                <Skeleton className="h-9 w-20" />
+              </div>
+            </div>
+            <div className="flex flex-col gap-6">
+              {['Event Name', 'Event Type', 'Date', 'Time', 'Venue', 'Capacity', 'Status'].map((label) => (
+                <div key={label} className="flex flex-col sm:flex-row sm:gap-6">
+                  <div className="font-sans text-xs font-semibold text-muted-foreground sm:w-36 shrink-0 mb-1 sm:mb-0">
+                    {label}
+                  </div>
+                  <div className="flex-1">
+                    <Skeleton className="w-48 h-5" />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-
-          {/* Data rows skeleton */}
-          <div className="flex flex-col gap-6">
-            {[
-              { label: "EVENT_NAME", width: "w-3/4 h-8" },
-              { label: "EVENT_TYPE", width: "w-24 h-5" },
-              { label: "DATE", width: "w-48 h-5" },
-              { label: "TIME", width: "w-36 h-5" },
-              { label: "VENUE", width: "w-56 h-5" },
-              { label: "CAPACITY", width: "w-28 h-5" },
-              { label: "STATUS", width: "w-24 h-6" },
-              { label: "DESCRIPTION", width: "w-full h-12" },
-            ].map((row, i) => (
-              <div key={i} className="flex flex-col sm:flex-row sm:gap-6">
-                <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-foreground/70 sm:w-36 shrink-0 mb-1 sm:mb-0 sm:pt-1">
-                  {row.label}
-                </div>
-                <div className="flex-1">
-                  <Skeleton className={row.width} />
-                </div>
-              </div>
-            ))}
+        </div>
+        <div className="lg:col-span-5 xl:col-span-4 space-y-6">
+          <div className="brutalist-card p-0 overflow-hidden">
+            <div className="border-b border-border/40 p-4 bg-foreground/5">
+              <Skeleton className="h-4 w-36" />
+            </div>
+            <div className="aspect-video w-full bg-foreground/5 p-6 flex items-center justify-center">
+              <Skeleton className="w-full h-full" />
+            </div>
           </div>
         </div>
       </div>
+    )
+  }
 
-      {/* Right Column (Banner frame) Skeleton */}
-      <div className="lg:col-span-5 xl:col-span-4 space-y-6">
-        <div className="brutalist-card p-0 overflow-hidden">
-          <div className="border-b-2 border-foreground/20 p-4 bg-foreground/5">
-            <Skeleton className="h-4 w-48" />
-          </div>
-          <div className="aspect-video w-full bg-foreground/5 p-6 flex items-center justify-center">
-            <Skeleton className="w-full h-full" />
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+  async function handleQuickStatus(nextStatus: 'published' | 'live') {
+    if (!event || updatingStatus) return
+    setUpdatingStatus(true)
+    try {
+      const result = await updateEventStatus(id, nextStatus)
+      if (result?.error) {
+        if (result.error.includes('Settings → Payments')) {
+          toast.error(result.error, {
+            action: {
+              label: 'Go to Payments',
+              onClick: () => router.push('/settings/payments'),
+            },
+          })
+        } else {
+          toast.error(result.error)
+        }
+      } else {
+        setEvent({ ...event, status: nextStatus })
+        toast.success(nextStatus === 'published' ? 'Event published! Registration is now open.' : 'Doors are open — ushers can scan passes now.')
+        router.refresh()
+      }
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
 
   async function handleUpdate(formData: FormData) {
     if (isSubmitting.current) return
@@ -285,13 +351,11 @@ export default function EventOverviewPage() {
       setEditing(false)
       toast.success('Event details updated')
 
-      // Refresh local event state immediately
       const supabase = createClient()
       const { data: updatedEvent } = await supabase.from('events').select('*').eq('id', id).single()
       if (updatedEvent) setEvent(updatedEvent)
       router.refresh()
 
-      // Check if critical schedule/location fields changed while confirmed guests exist
       const changedFields: string[] = []
       if (newDate && prevDate && newDate !== prevDate) changedFields.push('date')
       if (newTime !== prevTime) changedFields.push('time')
@@ -369,21 +433,21 @@ export default function EventOverviewPage() {
           <h2 className="font-sans text-3xl font-bold text-foreground">Edit Event Details</h2>
         </div>
 
-        <form action={handleUpdate} className="bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-8 shadow-xl flex flex-col gap-6">
+        <form action={handleUpdate} className="bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col gap-6">
           {error && (
             <div role="alert" aria-live="assertive" className="border-l-2 border-red-500 bg-red-500/10 px-4 py-3 rounded-r-xl font-sans text-xs text-red-600 dark:text-red-400 font-medium leading-relaxed">
-              ⚠ {error}
+              {error}
             </div>
           )}
 
           {/* Event Type */}
           <div className="flex flex-col gap-2">
             <span className={labelCls}>Event Access Type</span>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setEditEventType('closed')}
-                className={`flex items-center gap-3 p-3.5 rounded-xl border transition-all ${
+                className={`flex items-center gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
                   editEventType === 'closed'
                     ? 'border-copper bg-copper/10 text-foreground'
                     : 'border-border/40 text-foreground/60 hover:border-border/70'
@@ -395,7 +459,7 @@ export default function EventOverviewPage() {
               <button
                 type="button"
                 onClick={() => setEditEventType('open')}
-                className={`flex items-center gap-3 p-3.5 rounded-xl border transition-all ${
+                className={`flex items-center gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
                   editEventType === 'open'
                     ? 'border-copper bg-copper/10 text-foreground'
                     : 'border-border/40 text-foreground/60 hover:border-border/70'
@@ -416,14 +480,13 @@ export default function EventOverviewPage() {
             <input id="ev-name" name="name" defaultValue={event.name} required className={fieldCls} />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <label htmlFor="ev-date" className={labelCls}>Date *</label>
               <input
                 id="ev-date"
                 name="date"
                 type="date"
-                min={new Date().toISOString().split('T')[0]}
                 defaultValue={event.date}
                 required
                 className={fieldCls}
@@ -433,13 +496,13 @@ export default function EventOverviewPage() {
               <label htmlFor="ev-time" className={labelCls}>Time</label>
               <input id="ev-time" name="time" type="time" defaultValue={event.time ?? ''} className={fieldCls} />
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="font-mono text-[9px] uppercase tracking-widest text-foreground/40">
+                <span className="font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
                   Timezone: {editTimezone}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowTzPicker((v) => !v)}
-                  className="font-mono text-[9px] uppercase tracking-widest text-signal/70 hover:text-signal underline underline-offset-2 transition-colors"
+                  className="font-mono text-[9px] uppercase tracking-widest text-copper hover:underline underline-offset-2 transition-colors cursor-pointer"
                 >
                   {showTzPicker ? 'close' : 'change?'}
                 </button>
@@ -466,14 +529,15 @@ export default function EventOverviewPage() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="ev-capacity" className={labelCls}>Capacity</label>
-            <input id="ev-capacity" name="capacity" type="number" min="1" defaultValue={event.capacity ?? ''} className={fieldCls} />
+            <label htmlFor="ev-capacity" className={labelCls}>Venue Capacity (optional)</label>
+            <input id="ev-capacity" name="capacity" type="number" min="1" defaultValue={event.capacity ?? ''} placeholder="e.g. 300" className={fieldCls} />
+            <p className="font-sans text-[11px] text-muted-foreground">Total headcount your venue can hold</p>
           </div>
 
           {editEventType === 'open' && (
             <>
               <div className="flex flex-col gap-2">
-                <label htmlFor="ev-max-reg" className={labelCls}>Max Registrations</label>
+                <label htmlFor="ev-max-reg" className={labelCls}>Public Signup Limit (optional)</label>
                 <input
                   id="ev-max-reg"
                   name="max_registrations"
@@ -483,6 +547,7 @@ export default function EventOverviewPage() {
                   placeholder="Leave empty for unlimited"
                   className={fieldCls}
                 />
+                <p className="font-sans text-[11px] text-muted-foreground">Once reached, new signups join the waitlist automatically</p>
               </div>
 
               <div className="flex items-center gap-3 py-1">
@@ -499,7 +564,7 @@ export default function EventOverviewPage() {
                     Auto-Approve Registrations
                   </label>
                   <p className="font-sans text-[11px] text-muted-foreground">
-                    Automatically accept new public registrations upon submission and issue digital entry pass cards.
+                    Automatically confirm new signups and email them a QR pass without manual review.
                   </p>
                 </div>
               </div>
@@ -507,22 +572,22 @@ export default function EventOverviewPage() {
           )}
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="ev-status" className={labelCls}>Status</label>
+            <label htmlFor="ev-status" className={labelCls}>Event Status</label>
             <select
               id="ev-status"
               name="status"
               defaultValue={event.status}
               className={`${fieldCls} appearance-none cursor-pointer`}
             >
-              <option value="draft">Draft — being set up, scanning closed</option>
-              <option value="published">Published — ready, scanning closed</option>
-              <option value="live">Live — scanning open for ushers</option>
-              <option value="ended">Ended — event over, scanning blocked</option>
+              <option value="draft">Draft — hidden from guests, scanning closed</option>
+              <option value="published">Published — registration open, scanning closed</option>
+              <option value="live">Live — doors open for usher QR scanning</option>
+              <option value="ended">Ended — event over, registration and scanning closed</option>
             </select>
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="ev-location-url" className={labelCls}>Google Maps / Location Link</label>
+            <label htmlFor="ev-location-url" className={labelCls}>Google Maps Link (optional)</label>
             <input
               id="ev-location-url"
               name="location_url"
@@ -534,9 +599,9 @@ export default function EventOverviewPage() {
 
           <EventBannerInput defaultValue={event.banner_url} />
 
-          {/* Sending Identity (Sender Profile) */}
+          {/* Email Sender Identity */}
           <div className="flex flex-col gap-2">
-            <label htmlFor="ev-sender-profile" className={labelCls}>Sending Identity</label>
+            <label htmlFor="ev-sender-profile" className={labelCls}>Email Sender</label>
             <select
               id="ev-sender-profile"
               name="sender_profile_id"
@@ -556,12 +621,12 @@ export default function EventOverviewPage() {
               ))}
             </select>
             <p className="font-sans text-[11px] text-muted-foreground">
-              Which brand or organisation sends emails for this event
+              The sender name guests see when receiving passes and reminders for this event.
             </p>
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="ev-desc" className={labelCls}>Event Overview & Description</label>
+            <label htmlFor="ev-desc" className={labelCls}>Event Description</label>
             <DescriptionEditor
               name="description"
               defaultValue={event.description ?? ''}
@@ -592,14 +657,14 @@ export default function EventOverviewPage() {
             </>
           )}
 
-          <div className="flex gap-3 pt-2 border-t-2 border-foreground/10">
-            <Button type="submit" variant="signal" disabled={loading} className="gap-2 h-12 px-6 text-sm">
+          <div className="flex gap-3 pt-2 border-t border-border/40">
+            <Button type="submit" variant="copper" disabled={loading} className="gap-2 h-11 px-6 text-xs font-bold rounded-full cursor-pointer">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" aria-hidden="true" />}
-              {loading ? 'SAVING...' : 'SAVE CHANGES'}
+              {loading ? 'Saving...' : 'Save Changes'}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setEditing(false)} className="gap-2 h-12 px-6 text-sm text-foreground/70 hover:text-foreground">
+            <Button type="button" variant="outline" onClick={() => setEditing(false)} className="gap-2 h-11 px-6 text-xs font-bold rounded-full cursor-pointer">
               <X className="h-4 w-4" aria-hidden="true" />
-              CANCEL
+              Cancel
             </Button>
           </div>
         </form>
@@ -607,355 +672,534 @@ export default function EventOverviewPage() {
     )
   }
 
+  const isOpenEvent = event.event_type === 'open'
+  const checklistSteps = [
+    {
+      label: 'Event details & venue added',
+      done: Boolean(event.name && event.date && event.venue),
+      href: null as string | null,
+    },
+    isOpenEvent
+      ? {
+          label: tierCount > 0 ? `${tierCount} ticket tier${tierCount === 1 ? '' : 's'} configured` : 'Set up ticket tiers (or keep free RSVP)',
+          done: tierCount > 0 || confirmedGuestCount > 0,
+          href: `/events/${id}/tickets`,
+        }
+      : {
+          label: confirmedGuestCount > 0 ? `${confirmedGuestCount} guest${confirmedGuestCount === 1 ? '' : 's'} invited` : 'Add guests to your list',
+          done: confirmedGuestCount > 0,
+          href: `/events/${id}/guests`,
+        },
+    {
+      label: event.status === 'draft' ? 'Publish event so guests can register' : 'Event is published',
+      done: event.status === 'published' || event.status === 'live' || event.status === 'ended',
+      href: null as string | null,
+    },
+    {
+      label: activeScannerCount > 0 ? `${activeScannerCount} door scanner link${activeScannerCount === 1 ? '' : 's'} ready` : 'Create a door scanner link for ushers',
+      done: activeScannerCount > 0,
+      href: `/events/${id}/scanner-links`,
+    },
+  ]
+
+  const pageContentCounts = [
+    { label: 'Agenda Sessions', count: event.agenda?.length ?? 0 },
+    { label: 'Speakers', count: event.speakers?.length ?? 0 },
+    { label: 'FAQs', count: event.faqs?.length ?? 0 },
+    ...(isOpenEvent ? [{ label: 'Signup Questions', count: event.registration_questions?.length ?? 0 }] : []),
+  ]
+
   return (
-    <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Left Column */}
-      <div className="lg:col-span-7 xl:col-span-8 space-y-6">
-        <div className="brutalist-card">
-        {/* Card header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-8 pb-6 border-b border-border/40">
-          <div className="flex items-center gap-3">
-            <p className="font-sans text-xs font-semibold text-muted-foreground uppercase tracking-wider">Event Details</p>
-            {!canEdit && role && (
-              <ReadOnlyPill mode="read-only" label="OVERVIEW // READ-ONLY" />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {canRemind ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setReminderOpen(true)}
-                className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/40 rounded-full h-9 px-3 sm:px-4"
-              >
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                Remind
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled
-                title="Broadcast reminders restricted: Requires Co-Organiser or Owner permissions"
-                className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-muted-foreground/60 border border-border/40 rounded-full h-9 px-3 sm:px-4 cursor-not-allowed opacity-60 select-none"
-              >
-                <Lock className="h-3 w-3 text-copper" aria-hidden="true" />
-                Remind
-              </Button>
-            )}
-            {canEdit ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleStartEditing}
-                className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/40 rounded-full h-9 px-3 sm:px-4"
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Edit
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled
-                title="Event editing is restricted to the primary organizer"
-                className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-muted-foreground/60 border border-border/40 rounded-full h-9 px-3 sm:px-4 cursor-not-allowed opacity-60 select-none"
-              >
-                <Lock className="h-3 w-3 text-copper" aria-hidden="true" />
-                Edit
-              </Button>
-            )}
+    <div className="max-w-6xl w-full mx-auto space-y-6">
+      {/* ── Launch Checklist Banner (Draft / Published) ── */}
+      {(event.status === 'draft' || event.status === 'published') && (
+        <div className="rounded-3xl border border-copper/30 bg-card/60 backdrop-blur-xl p-5 sm:p-6 shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border/40">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-copper">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{event.status === 'draft' ? 'Ready to launch?' : 'Event published'}</span>
+              </div>
+              <h2 className="font-sans text-base sm:text-lg font-bold text-foreground">
+                {event.status === 'draft'
+                  ? 'Finish these quick steps and publish your event'
+                  : 'Registration is open — open doors when guests arrive'}
+              </h2>
+            </div>
+
             {canEdit && (
               <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleDelete}
-                className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-red-500 hover:bg-red-500/10 border border-red-500/20 rounded-full h-9 px-3 sm:px-4"
-                aria-label={`Delete event ${event.name}`}
+                type="button"
+                variant="copper"
+                disabled={updatingStatus}
+                onClick={() => handleQuickStatus(event.status === 'draft' ? 'published' : 'live')}
+                className="rounded-full h-10 px-5 text-xs font-bold gap-2 shrink-0 cursor-pointer"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Delete
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Data rows */}
-        <dl className="flex flex-col gap-6">
-          <Row label="Event Name" value={<span className="font-sans text-2xl sm:text-3xl font-bold text-foreground">{event.name}</span>} />
-          <Row
-            label="Event Type"
-            value={
-              <span className="inline-flex items-center gap-2">
-                {event.event_type === 'open' ? <Globe className="h-4 w-4 text-copper" /> : <Lock className="h-4 w-4 text-muted-foreground" />}
-                <span className="font-sans text-sm font-semibold text-foreground">
-                  {event.event_type === 'open' ? 'Public Event' : 'Invite-Only'}
-                </span>
-              </span>
-            }
-          />
-          <Row label="Date" value={new Date(event.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} />
-          {event.time && <Row label="Time" value={`${formatEventTime(event.time)} (${event.timezone || 'Africa/Lagos'})`} />}
-          <Row label="Venue" value={event.venue} />
-          {event.capacity && <Row label="Capacity" value={`${event.capacity} people`} />}
-          <Row
-            label="Status"
-            value={
-              <EventStatusBadge
-                eventId={id}
-                eventName={event.name}
-                initialStatus={event.status}
-                canEdit={canEdit}
-                variant="overview"
-              />
-            }
-          />
-          {event.description && <Row label="Description" value={event.description} />}
-        </dl>
-      </div>
-
-      {/* Registration link for open events */}
-      {event.event_type === 'open' && event.registration_slug && (
-        <div className="brutalist-card">
-          <div className="flex items-center justify-between mb-4 pb-4 border-b border-border/40">
-            <p className="font-sans text-xs font-semibold text-copper uppercase tracking-wider">Public Registration Link</p>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={copyRegistrationLink}
-              className="gap-2 font-sans text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/40 rounded-full h-8 px-3"
-            >
-              {copiedRegLink ? (
-                <>
-                  <Check className="h-3 w-3 text-emerald-500" />
-                  Copied!
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3 w-3" />
-                  Copy Link
-                </>
-              )}
-            </Button>
-          </div>
-          <p className="font-sans text-xs text-muted-foreground break-all mb-4">
-            {typeof window !== 'undefined' && `${window.location.origin}/register/${event.registration_slug}`}
-          </p>
-
-          {/* Registration stats */}
-          <div className="grid grid-cols-3 gap-px bg-border/40 rounded-xl overflow-hidden">
-            <div className="bg-background p-3 text-center">
-              <p className="font-sans text-xl font-bold text-copper">{regCounts.pending}</p>
-              <p className="font-sans text-xs font-medium text-muted-foreground">Pending</p>
-            </div>
-            <div className="bg-background p-3 text-center">
-              <p className="font-sans text-xl font-bold text-emerald-600 dark:text-emerald-400">{regCounts.accepted}</p>
-              <p className="font-sans text-xs font-medium text-muted-foreground">Accepted</p>
-            </div>
-            <div className="bg-background p-3 text-center">
-              <p className="font-sans text-xl font-bold text-red-600 dark:text-red-400">{regCounts.rejected}</p>
-              <p className="font-sans text-xs font-medium text-muted-foreground">Rejected</p>
-            </div>
-          </div>
-
-          {event.max_registrations && (
-            <p className="font-mono text-[10px] text-foreground/40 uppercase tracking-widest mt-3">
-              Registration cap: {event.max_registrations} total
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* ── Delete Confirmation Dialog ── */}
-      <DeleteEventDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        eventName={event?.name}
-        isPending={isPending}
-        onConfirm={() => {
-          startTransition(async () => {
-            await deleteEvent(id)
-            setDeleteOpen(false)
-          })
-        }}
-      />
-
-      {/* ── Reminder Dialog ── */}
-      <Dialog
-        open={reminderOpen}
-        onOpenChange={(open) => {
-          setReminderOpen(open)
-          if (!open) setUpdateNoticeInfo(null)
-        }}
-      >
-        <DialogContent className="bg-background border-2 border-foreground/20 max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-display text-3xl uppercase text-foreground">
-              {updateNoticeInfo ? 'Notify Confirmed Guests?' : 'Send Reminder'}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-5 mt-2">
-            {updateNoticeInfo ? (
-              <div className="border-l-4 border-copper bg-copper/10 p-3.5 rounded-r-xl">
-                <p className="font-sans text-xs font-bold text-foreground mb-1">
-                  Event {updateNoticeInfo.changedFields.join(' & ')} updated
-                </p>
-                <p className="font-sans text-xs text-muted-foreground leading-relaxed">
-                  You have <span className="font-bold text-foreground">{updateNoticeInfo.guestCount}</span> confirmed guest{updateNoticeInfo.guestCount === 1 ? '' : 's'} with previously issued passes. Send them an updated pass email now so they have the new details?
-                </p>
-              </div>
-            ) : (
-              <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/60 leading-relaxed">
-                Send a reminder email with event details and QR entry pass to all confirmed guests.
-              </p>
-            )}
-
-            <div className="flex flex-col gap-2">
-              <label htmlFor="overview-reminder-msg" className={labelCls}>Custom Message (optional)</label>
-              <textarea
-                id="overview-reminder-msg"
-                value={reminderMessage}
-                onChange={(e) => setReminderMessage(e.target.value)}
-                placeholder="e.g. We can't wait to see you! Remember to arrive by 4pm..."
-                rows={4}
-                className={`${fieldCls} resize-none`}
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              {updateNoticeInfo && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-12 px-4 text-xs font-semibold border border-border/40"
-                  disabled={sendingReminder}
-                  onClick={() => {
-                    setReminderOpen(false)
-                    setUpdateNoticeInfo(null)
-                  }}
-                >
-                  Skip for Now
-                </Button>
-              )}
-              <Button
-                variant="signal"
-                className="flex-1 h-12 text-sm gap-2"
-                disabled={sendingReminder}
-                onClick={handleSendReminder}
-              >
-                {sendingReminder ? (
+                {updatingStatus ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    SENDING...
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Updating...
+                  </>
+                ) : event.status === 'draft' ? (
+                  <>
+                    Publish Event
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </>
                 ) : (
                   <>
-                    <Send className="h-4 w-4" />
-                    {updateNoticeInfo ? 'SEND UPDATE EMAILS →' : 'SEND REMINDERS →'}
+                    Open Doors (Go Live)
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </>
                 )}
               </Button>
-            </div>
+            )}
           </div>
-        </DialogContent>
-      </Dialog>
-      </div> {/* End Left Column */}
 
-      {/* Right Column (Banner frame) */}
-      <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-8 space-y-6 print:hidden">
-        <div className="brutalist-card p-0 overflow-hidden group">
-          <div className="border-b-2 border-foreground/20 p-4 bg-foreground/5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-foreground/70">EVENT_BANNER // ATTACHMENT</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+            {checklistSteps.map((step) => {
+              const content = (
+                <div
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs transition-colors h-full ${
+                    step.done
+                      ? 'border-emerald-500/25 bg-emerald-500/5 text-foreground'
+                      : 'border-border/50 bg-background/50 hover:border-copper/40 text-foreground'
+                  }`}
+                >
+                  {step.done ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="h-4 w-4 text-copper shrink-0 mt-0.5" />
+                  )}
+                  <span className="font-sans font-medium leading-snug">{step.label}</span>
+                </div>
+              )
+              return step.href ? (
+                <Link key={step.label} href={step.href} className="block">
+                  {content}
+                </Link>
+              ) : (
+                <div key={step.label}>{content}</div>
+              )
+            })}
           </div>
-          {event.banner_url ? (
-            <div className="aspect-video w-full overflow-hidden bg-void/50 relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={getOptimizedBannerUrl(event.banner_url, 'web')}
-                alt={`${event.name} Banner`}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column */}
+        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+          <div className="brutalist-card">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-8 pb-6 border-b border-border/40">
+              <div className="flex items-center gap-3">
+                <p className="font-sans text-xs font-semibold text-muted-foreground uppercase tracking-wider">Event Details</p>
+                {!canEdit && role && (
+                  <ReadOnlyPill mode="read-only" label="View Only" />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {canRemind ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setReminderOpen(true)}
+                    className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/40 rounded-full h-9 px-3 sm:px-4 cursor-pointer"
+                  >
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    Send Reminder
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled
+                    title="Broadcast reminders restricted: Requires Co-Organiser or Owner permissions"
+                    className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-muted-foreground/60 border border-border/40 rounded-full h-9 px-3 sm:px-4 cursor-not-allowed opacity-60"
+                  >
+                    <Lock className="h-3 w-3 text-copper" aria-hidden="true" />
+                    Send Reminder
+                  </Button>
+                )}
+                {canEdit ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleStartEditing}
+                    className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/40 rounded-full h-9 px-3 sm:px-4 cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Edit
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled
+                    title="Event editing is restricted to the primary organizer"
+                    className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-muted-foreground/60 border border-border/40 rounded-full h-9 px-3 sm:px-4 cursor-not-allowed opacity-60"
+                  >
+                    <Lock className="h-3 w-3 text-copper" aria-hidden="true" />
+                    Edit
+                  </Button>
+                )}
+                {canEdit && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleDelete}
+                    className="gap-1.5 sm:gap-2 font-sans text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 border border-red-500/20 rounded-full h-9 px-3 sm:px-4 cursor-pointer"
+                    aria-label={`Delete event ${event.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Delete
+                  </Button>
+                )}
+              </div>
             </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center border-dashed border-2 border-foreground/15 m-6 p-6 text-center select-none bg-void/5">
-              <ImageIcon className="h-8 w-8 text-foreground/30 mb-2" />
-              <p className="font-mono text-[10px] uppercase tracking-widest text-foreground/50 font-bold">
-                NO_BANNER_ATTACHED
+
+            {/* Data rows */}
+            <dl className="flex flex-col gap-6">
+              <Row label="Event Name" value={<span className="font-sans text-2xl sm:text-3xl font-bold text-foreground">{event.name}</span>} />
+              <Row
+                label="Event Type"
+                value={
+                  <span className="inline-flex items-center gap-2">
+                    {event.event_type === 'open' ? <Globe className="h-4 w-4 text-copper" /> : <Lock className="h-4 w-4 text-muted-foreground" />}
+                    <span className="font-sans text-sm font-semibold text-foreground">
+                      {event.event_type === 'open' ? 'Public Event' : 'Invite-Only'}
+                    </span>
+                  </span>
+                }
+              />
+              <Row label="Date" value={new Date(event.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} />
+              {event.time && <Row label="Time" value={`${formatEventTime(event.time)} (${event.timezone || 'Africa/Lagos'})`} />}
+              <Row label="Venue" value={event.venue} />
+              {event.capacity && <Row label="Venue Capacity" value={`${event.capacity} people`} />}
+              <Row
+                label="Status"
+                value={
+                  <EventStatusBadge
+                    eventId={id}
+                    eventName={event.name}
+                    initialStatus={event.status}
+                    canEdit={canEdit}
+                    variant="overview"
+                  />
+                }
+              />
+              {event.description && <Row label="Description" value={event.description} />}
+            </dl>
+          </div>
+
+          {/* Registration link for open events */}
+          {event.event_type === 'open' && event.registration_slug && (
+            <div className="brutalist-card space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border/40">
+                <p className="font-sans text-xs font-semibold text-copper uppercase tracking-wider">Public Registration Link</p>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/register/${event.registration_slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-foreground hover:text-copper border border-border/40 rounded-full h-8 px-3 transition-colors"
+                  >
+                    <span>Open Page</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={copyRegistrationLink}
+                    className="gap-2 font-sans text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/40 rounded-full h-8 px-3 cursor-pointer"
+                  >
+                    {copiedRegLink ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                        Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy Link
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {event.status === 'draft' && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    This event is still a <strong>Draft</strong>. Guests cannot open the link until you publish the event above.
+                  </span>
+                </div>
+              )}
+
+              <p className="font-mono text-xs text-muted-foreground break-all">
+                {typeof window !== 'undefined' && `${window.location.origin}/register/${event.registration_slug}`}
               </p>
-              <p className="font-mono text-[9px] uppercase tracking-wide text-foreground/40 mt-2 max-w-55 leading-relaxed">
-                Click Edit above to upload a banner for emails and event pages.
-              </p>
+
+              {/* Registration stats */}
+              <div className="grid grid-cols-3 gap-px bg-border/40 rounded-xl overflow-hidden">
+                <div className="bg-background p-3 text-center">
+                  <p className="font-sans text-xl font-bold text-copper">{regCounts.pending}</p>
+                  <p className="font-sans text-xs font-medium text-muted-foreground">Pending</p>
+                </div>
+                <div className="bg-background p-3 text-center">
+                  <p className="font-sans text-xl font-bold text-emerald-600 dark:text-emerald-400">{regCounts.accepted}</p>
+                  <p className="font-sans text-xs font-medium text-muted-foreground">Accepted</p>
+                </div>
+                <div className="bg-background p-3 text-center">
+                  <p className="font-sans text-xl font-bold text-red-600 dark:text-red-400">{regCounts.rejected}</p>
+                  <p className="font-sans text-xs font-medium text-muted-foreground">Rejected</p>
+                </div>
+              </div>
+
+              {event.max_registrations && (
+                <p className="font-sans text-xs text-muted-foreground">
+                  Signup limit: {event.max_registrations} registrations
+                </p>
+              )}
             </div>
           )}
+
+          {/* Event Page Content Summary (Agenda / Speakers / FAQs / Questions) */}
+          <div className="brutalist-card">
+            <div className="flex items-center justify-between gap-3 mb-4 pb-4 border-b border-border/40">
+              <div>
+                <p className="font-sans text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Event Page Extras
+                </p>
+                <p className="font-sans text-xs text-muted-foreground mt-0.5">
+                  Add a schedule, speakers, FAQs, or custom signup questions to your event page.
+                </p>
+              </div>
+              {canEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleStartEditing}
+                  className="rounded-full text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  Customize Page
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {pageContentCounts.map((item) => (
+                <div key={item.label} className="rounded-xl border border-border/40 bg-background/60 p-3 text-center">
+                  <p className="font-sans text-lg font-bold text-foreground">{item.count}</p>
+                  <p className="font-sans text-[11px] text-muted-foreground">{item.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Delete Confirmation Dialog ── */}
+          <DeleteEventDialog
+            open={deleteOpen}
+            onOpenChange={setDeleteOpen}
+            eventName={event?.name}
+            isPending={isPending}
+            onConfirm={() => {
+              startTransition(async () => {
+                await deleteEvent(id)
+                setDeleteOpen(false)
+              })
+            }}
+          />
+
+          {/* ── Reminder Dialog ── */}
+          <Dialog
+            open={reminderOpen}
+            onOpenChange={(open) => {
+              setReminderOpen(open)
+              if (!open) setUpdateNoticeInfo(null)
+            }}
+          >
+            <DialogContent className="bg-background border-2 border-foreground/20 max-w-md">
+              <DialogHeader>
+                <DialogTitle className="font-display text-3xl uppercase text-foreground">
+                  {updateNoticeInfo ? 'Notify Confirmed Guests?' : 'Send Reminder'}
+                </DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col gap-5 mt-2">
+                {updateNoticeInfo ? (
+                  <div className="border-l-4 border-copper bg-copper/10 p-3.5 rounded-r-xl">
+                    <p className="font-sans text-xs font-bold text-foreground mb-1">
+                      Event {updateNoticeInfo.changedFields.join(' & ')} updated
+                    </p>
+                    <p className="font-sans text-xs text-muted-foreground leading-relaxed">
+                      You have <span className="font-bold text-foreground">{updateNoticeInfo.guestCount}</span> confirmed guest{updateNoticeInfo.guestCount === 1 ? '' : 's'} with previously issued passes. Send them an updated pass email now so they have the new details?
+                    </p>
+                  </div>
+                ) : (
+                  <p className="font-sans text-xs text-muted-foreground leading-relaxed">
+                    Send a reminder email with event details and their QR entry pass to{' '}
+                    <span className="font-semibold text-foreground">
+                      {confirmedGuestCount} confirmed {confirmedGuestCount === 1 ? 'guest' : 'guests'}
+                    </span>
+                    .
+                  </p>
+                )}
+
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="overview-reminder-msg" className={labelCls}>Custom Message (optional)</label>
+                  <textarea
+                    id="overview-reminder-msg"
+                    value={reminderMessage}
+                    onChange={(e) => setReminderMessage(e.target.value)}
+                    placeholder="e.g. We can't wait to see you! Remember to arrive by 4pm..."
+                    rows={4}
+                    className={`${fieldCls} resize-none`}
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {updateNoticeInfo && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-12 px-4 text-xs font-semibold border border-border/40"
+                      disabled={sendingReminder}
+                      onClick={() => {
+                        setReminderOpen(false)
+                        setUpdateNoticeInfo(null)
+                      }}
+                    >
+                      Skip for Now
+                    </Button>
+                  )}
+                  <Button
+                    variant="copper"
+                    className="flex-1 h-12 text-xs font-bold gap-2 rounded-full cursor-pointer"
+                    disabled={sendingReminder || confirmedGuestCount === 0}
+                    onClick={handleSendReminder}
+                  >
+                    {sendingReminder ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Sending...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4" />
+                        {updateNoticeInfo
+                          ? 'Send Update Emails'
+                          : `Send to ${confirmedGuestCount} ${confirmedGuestCount === 1 ? 'Guest' : 'Guests'}`}
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
 
-        {/* ── Free / Complimentary Seat Allowance Card (Organizers & Co-Organizers) ── */}
-        {(role === 'owner' || role === 'co_organiser') && (
-          <>
-            <SeatAllowanceCard
-              eventId={id}
-              variant="card"
-              refreshSignal={(event.purchased_free_seats ?? 0) + regCounts.accepted}
-            />
-            <ProPackCard
-              entitlement={event.feature_entitlement}
-              eventName={event.name}
-            />
-          </>
-        )}
-
-        {/* ── Revenue Summary Card (only when paid tickets exist) ── */}
-        {(role === 'scanner_manager' || role === 'viewer') ? (
-          <div className="brutalist-card">
-            <div className="flex items-center justify-between mb-4 pb-4 border-b-2 border-foreground/10">
-              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">REVENUE_SUMMARY</p>
-              <Lock className="h-3.5 w-3.5 text-copper" />
+        {/* Right Column (Banner frame) */}
+        <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-8 space-y-6 print:hidden">
+          <div className="brutalist-card p-0 overflow-hidden group">
+            <div className="border-b border-border/40 p-4 bg-foreground/5">
+              <p className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">Event Banner</p>
             </div>
-            <p className="font-sans text-xs text-muted-foreground leading-relaxed">
-              Financial and revenue metrics are restricted to Organizers and Co-Organizers.
-            </p>
-          </div>
-        ) : revenue && revenue.paidCount > 0 ? (
-          <div className="brutalist-card">
-            <div className="flex items-center justify-between mb-4 pb-4 border-b-2 border-foreground/10">
-              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-copper">REVENUE_SUMMARY</p>
-              <TrendingUp className="h-3.5 w-3.5 text-copper" />
-            </div>
-
-            {/* Total ticket revenue */}
-            <div className="mb-4">
-              <p className="font-mono text-[9px] uppercase tracking-widest text-foreground/40 mb-1">Total ticket revenue</p>
-              <p className="font-display text-4xl text-admitted">
-                ₦{(revenue.totalKobo / 100).toLocaleString('en-NG')}
-              </p>
-            </div>
-
-            {/* Ticket breakdown */}
-            <div className="grid grid-cols-2 gap-px bg-foreground/10">
-              <div className="bg-background p-3 text-center">
-                <p className="font-display text-2xl text-admitted">{revenue.paidCount}</p>
-                <p className="font-mono text-[9px] uppercase tracking-widest text-foreground/50">Paid</p>
+            {event.banner_url ? (
+              <div className="aspect-video w-full overflow-hidden bg-void/50 relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={getOptimizedBannerUrl(event.banner_url, 'web')}
+                  alt={`${event.name} Banner`}
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
               </div>
-              <div className="bg-background p-3 text-center">
-                <p className="font-sans text-xl font-bold text-copper">{revenue.pendingCount}</p>
-                <p className="font-sans text-xs font-medium text-muted-foreground">Pending</p>
-              </div>
-            </div>
-
-            <div className="mt-4 border-t border-border/40 pt-3 flex items-center justify-between">
-              <p className="font-sans text-xs text-muted-foreground">
-                Settlement T+1 via Paystack · NGN
-              </p>
-              <a
-                href={`/api/payments/export?event_id=${id}`}
-                download
-                className="font-sans text-xs font-semibold text-copper hover:text-copper/85 border border-copper/30 hover:border-copper/60 px-3 py-1.5 rounded-full transition-all hover:bg-copper/5 shrink-0"
+            ) : canEdit ? (
+              <button
+                type="button"
+                onClick={handleStartEditing}
+                className="w-[calc(100%-3rem)] flex flex-col items-center justify-center border-dashed border-2 border-foreground/15 hover:border-copper/50 m-6 p-6 text-center bg-void/5 transition-colors cursor-pointer"
               >
-                Export CSV
-              </a>
-            </div>
+                <ImageIcon className="h-8 w-8 text-muted-foreground/60 mb-2" />
+                <p className="font-sans text-xs font-bold text-foreground">
+                  Add an event banner
+                </p>
+                <p className="font-sans text-[11px] text-muted-foreground mt-1 max-w-55 leading-relaxed">
+                  Click here to upload a banner image for emails and your registration page.
+                </p>
+              </button>
+            ) : (
+              <div className="flex flex-col items-center justify-center border-dashed border-2 border-foreground/15 m-6 p-6 text-center select-none bg-void/5">
+                <ImageIcon className="h-8 w-8 text-foreground/30 mb-2" />
+                <p className="font-sans text-xs font-semibold text-muted-foreground">
+                  No banner uploaded
+                </p>
+              </div>
+            )}
           </div>
-        ) : null}
+
+          {(role === 'owner' || role === 'co_organiser') && (
+            <>
+              <SeatAllowanceCard
+                eventId={id}
+                variant="card"
+                refreshSignal={(event.purchased_free_seats ?? 0) + regCounts.accepted}
+              />
+              <ProPackCard
+                entitlement={event.feature_entitlement}
+                eventName={event.name}
+              />
+            </>
+          )}
+
+          {(role === 'scanner_manager' || role === 'viewer') ? (
+            <div className="brutalist-card">
+              <div className="flex items-center justify-between mb-4 pb-4 border-b border-border/40">
+                <p className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ticket Revenue</p>
+                <Lock className="h-3.5 w-3.5 text-copper" />
+              </div>
+              <p className="font-sans text-xs text-muted-foreground leading-relaxed">
+                Financial and revenue metrics are restricted to Organizers and Co-Organizers.
+              </p>
+            </div>
+          ) : revenue && revenue.paidCount > 0 ? (
+            <div className="brutalist-card">
+              <div className="flex items-center justify-between mb-4 pb-4 border-b border-border/40">
+                <p className="font-sans text-xs font-semibold uppercase tracking-wider text-copper">Ticket Revenue</p>
+                <TrendingUp className="h-3.5 w-3.5 text-copper" />
+              </div>
+
+              <div className="mb-4">
+                <p className="font-sans text-xs text-muted-foreground mb-1">Total ticket sales</p>
+                <p className="font-display text-4xl text-emerald-600 dark:text-emerald-400">
+                  ₦{(revenue.totalKobo / 100).toLocaleString('en-NG')}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-px bg-foreground/10">
+                <div className="bg-background p-3 text-center">
+                  <p className="font-display text-2xl text-emerald-600 dark:text-emerald-400">{revenue.paidCount}</p>
+                  <p className="font-sans text-xs font-medium text-muted-foreground">Paid</p>
+                </div>
+                <div className="bg-background p-3 text-center">
+                  <p className="font-sans text-xl font-bold text-copper">{revenue.pendingCount}</p>
+                  <p className="font-sans text-xs font-medium text-muted-foreground">Pending</p>
+                </div>
+              </div>
+
+              <div className="mt-4 border-t border-border/40 pt-3 flex items-center justify-between">
+                <p className="font-sans text-xs text-muted-foreground">
+                  Payouts settle next business day
+                </p>
+                <a
+                  href={`/api/payments/export?event_id=${id}`}
+                  download
+                  className="font-sans text-xs font-semibold text-copper hover:text-copper/85 border border-copper/30 hover:border-copper/60 px-3 py-1.5 rounded-full transition-all hover:bg-copper/5 shrink-0"
+                >
+                  Export CSV
+                </a>
+              </div>
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   )

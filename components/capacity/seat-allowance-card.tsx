@@ -65,8 +65,8 @@ export function SeatAllowanceCard({
     return (
       <div className="brutalist-card">
         <div className="flex items-center justify-between mb-3 pb-3 border-b border-border/40">
-          <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-copper">
-            ACCESS_SEATS // GRANDFATHERED
+          <p className="font-sans text-xs font-semibold text-copper">
+            Unlimited Allowance
           </p>
           <InfinityIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
         </div>
@@ -74,17 +74,17 @@ export function SeatAllowanceCard({
           <span className="font-bold text-foreground">
             {seatUsage.free_access_seats.toLocaleString('en-NG')}
           </span>{' '}
-          free seats issued
+          free guest spots issued
           {seatUsage.paid_access_seats > 0 && (
             <>
               {' '}·{' '}
               <span className="font-bold text-emerald-600 dark:text-emerald-400">
                 {seatUsage.paid_access_seats.toLocaleString('en-NG')}
               </span>{' '}
-              paid seats
+              paid tickets
             </>
           )}
-          . Unlimited complimentary seat allowance active on this event.
+          . Unlimited free guest allowance is active on this event.
         </p>
       </div>
     )
@@ -117,17 +117,17 @@ export function SeatAllowanceCard({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Users className="h-3.5 w-3.5 text-copper shrink-0" />
               <span className="font-sans font-bold text-foreground">
-                Free / Complimentary Seats:{' '}
+                Free Guest Spots (This Event):{' '}
                 <span className={`font-mono ${statusTextClass}`}>
                   {usedFree.toLocaleString('en-NG')} / {totalAllowance.toLocaleString('en-NG')}
                 </span>
               </span>
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-sans text-xs text-muted-foreground">
                 ({remainingFree.toLocaleString('en-NG')} remaining)
               </span>
               {seatUsage.paid_access_seats > 0 && (
-                <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold">
-                  {seatUsage.paid_access_seats.toLocaleString('en-NG')} paid seats (no cap)
+                <span className="font-sans text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold">
+                  {seatUsage.paid_access_seats.toLocaleString('en-NG')} paid tickets (no cap)
                 </span>
               )}
             </div>
@@ -148,7 +148,7 @@ export function SeatAllowanceCard({
               className="gap-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add +{seatUsage.block_size} Seats ({formatKoboAsNGN(seatUsage.block_price_kobo)})
+              Add +{seatUsage.block_size} Spots ({formatKoboAsNGN(seatUsage.block_price_kobo)})
             </Button>
           )}
         </div>
@@ -168,11 +168,11 @@ export function SeatAllowanceCard({
     <>
       <div className="brutalist-card space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-border/40">
-          <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-copper">
-            FREE_SEAT_ALLOWANCE
+          <p className="font-sans text-xs font-semibold text-copper">
+            Free Guest Allowance (This Event)
           </p>
-          <span className={`font-mono text-xs font-bold ${statusTextClass}`}>
-            {remainingFree.toLocaleString('en-NG')} LEFT
+          <span className={`font-sans text-xs font-bold ${statusTextClass}`}>
+            {remainingFree.toLocaleString('en-NG')} remaining
           </span>
         </div>
 
@@ -180,8 +180,8 @@ export function SeatAllowanceCard({
           <div className="flex items-baseline justify-between mb-2">
             <span className="font-display text-3xl font-bold text-foreground">
               {usedFree.toLocaleString('en-NG')}{' '}
-              <span className="text-base font-mono text-muted-foreground font-normal">
-                / {totalAllowance.toLocaleString('en-NG')} seats
+              <span className="text-base font-sans text-muted-foreground font-normal">
+                / {totalAllowance.toLocaleString('en-NG')} spots
               </span>
             </span>
             <span className="font-mono text-xs text-muted-foreground">{pct}%</span>
@@ -196,11 +196,11 @@ export function SeatAllowanceCard({
         </div>
 
         <p className="font-sans text-xs text-muted-foreground leading-relaxed">
-          Includes {seatUsage.included_free_seats ?? 100} free seats
+          Includes {seatUsage.included_free_seats ?? 100} free guest spots for this event
           {seatUsage.purchased_free_seats > 0 &&
-            ` + ${seatUsage.purchased_free_seats.toLocaleString('en-NG')} purchased seats`}
-          . Counts party size across accepted free RSVPs, 100%-coupon passes, and manual invites.
-          Paid tickets ({seatUsage.paid_access_seats.toLocaleString('en-NG')}) never consume this allowance.
+            ` + ${seatUsage.purchased_free_seats.toLocaleString('en-NG')} extra spots purchased`}
+          . Counts total guests admitted via free sign-ups, 100%-discount codes, and manual invites.
+          Paid tickets ({seatUsage.paid_access_seats.toLocaleString('en-NG')}) never count toward this limit.
         </p>
 
         {canPurchase && (
@@ -211,15 +211,15 @@ export function SeatAllowanceCard({
             className="w-full rounded-full h-10 text-xs font-bold gap-1.5 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add +{seatUsage.block_size} Seats ({formatKoboAsNGN(seatUsage.block_price_kobo)})
+            Add +{seatUsage.block_size} Spots ({formatKoboAsNGN(seatUsage.block_price_kobo)})
           </Button>
         )}
 
         {purchases.filter((p) => p.status === 'paid').length > 0 && (
           <div className="pt-3 border-t border-border/40 space-y-1.5">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <p className="font-sans text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
               <Receipt className="h-3 w-3 text-copper" />
-              Purchased Capacity Blocks
+              Extra Spot Packs Purchased
             </p>
             {purchases
               .filter((p) => p.status === 'paid')
@@ -229,7 +229,7 @@ export function SeatAllowanceCard({
                   key={p.id}
                   className="flex items-center justify-between text-[11px] font-mono text-muted-foreground"
                 >
-                  <span>+{p.seats_added} seats</span>
+                  <span>+{p.seats_added} spots</span>
                   <span className="text-foreground font-semibold">
                     {formatKoboAsNGN(p.amount_kobo)}
                   </span>

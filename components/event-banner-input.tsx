@@ -37,14 +37,12 @@ function getSafeSrc(url: string) {
 export function EventBannerInput({ defaultValue }: EventBannerInputProps) {
   const [bannerUrl, setBannerUrl] = useState<string>(defaultValue || '')
   const [uploading, setUploading] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isExternalUrl = !!(defaultValue && !defaultValue.includes('/storage/v1/object/public/banners/'))
   const [activeTab, setActiveTab] = useState<'upload' | 'url'>(isExternalUrl ? 'url' : 'upload')
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-
+  async function processFile(file: File) {
     setUploading(true)
     setError(null)
 
@@ -80,20 +78,46 @@ export function EventBannerInput({ defaultValue }: EventBannerInputProps) {
         .getPublicUrl(fileName)
 
       setBannerUrl(publicUrl)
-      toast.success('Banner uploaded successfully')
+      toast.success('Banner uploaded')
     } catch (err: unknown) {
       console.error('Upload error:', err)
       const msg = err instanceof Error ? err.message : 'Failed to upload image'
       setError(msg)
       toast.error(
         msg.toLowerCase().includes('bucket') || msg.toLowerCase().includes('not found')
-          ? 'Upload failed. The "banners" storage bucket may not exist yet in Supabase. Please paste an image URL instead.'
+          ? 'Upload failed. Please paste an image URL instead.'
           : `Upload error: ${msg}`
       )
-      // Switch to URL tab so user has alternative
       setActiveTab('url')
     } finally {
       setUploading(false)
+    }
+  }
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    await processFile(file)
+  }
+
+  function handleDragOver(e: React.DragEvent<HTMLLabelElement>) {
+    e.preventDefault()
+    if (!uploading) {
+      setIsDragging(true)
+    }
+  }
+
+  function handleDragLeave() {
+    setIsDragging(false)
+  }
+
+  async function handleDrop(e: React.DragEvent<HTMLLabelElement>) {
+    e.preventDefault()
+    setIsDragging(false)
+    if (uploading) return
+    const file = e.dataTransfer.files?.[0]
+    if (file) {
+      await processFile(file)
     }
   }
 
@@ -103,7 +127,7 @@ export function EventBannerInput({ defaultValue }: EventBannerInputProps) {
   }
 
   return (
-    <div className="flex flex-col gap-3 border-2 border-foreground/20 bg-foreground/5 p-4 rounded-sm">
+    <div className="flex flex-col gap-3 border border-border/50 bg-card/40 p-4 rounded-2xl">
       <input type="hidden" name="banner_url" value={bannerUrl} />
       <div className="flex items-center justify-between">
         <label className={labelCls}>Event Banner Image</label>
@@ -113,7 +137,7 @@ export function EventBannerInput({ defaultValue }: EventBannerInputProps) {
             variant="ghost"
             size="sm"
             onClick={handleRemove}
-            className="h-7 px-2 font-mono text-[9px] uppercase tracking-widest text-denied hover:text-denied/80 border border-denied/20 hover:border-denied/40 flex items-center gap-1.5"
+            className="h-7 px-2.5 font-sans text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 border border-red-500/20 rounded-full flex items-center gap-1 cursor-pointer"
           >
             <X className="h-3 w-3" />
             Clear Banner
@@ -121,45 +145,53 @@ export function EventBannerInput({ defaultValue }: EventBannerInputProps) {
         )}
       </div>
 
-      {/* Hidden field to submit in form action */}
-      <input type="hidden" name="banner_url" value={bannerUrl} />
-
       <Tabs
         value={activeTab}
         onValueChange={(v) => setActiveTab(v as 'upload' | 'url')}
         className="w-full"
       >
-        <TabsList variant="line" className="grid grid-cols-2 w-full border-b-2 border-foreground/10 mb-4 h-auto p-0">
-          <TabsTrigger value="upload" className="w-full font-mono text-[10px] sm:text-xs uppercase tracking-wider sm:tracking-widest px-1 sm:px-4 py-2 border-b-2 border-transparent data-[state=active]:border-signal text-center whitespace-normal sm:whitespace-nowrap">
+        <TabsList variant="line" className="grid grid-cols-2 w-full border-b border-border/40 mb-4 h-auto p-0">
+          <TabsTrigger value="upload" className="w-full font-sans text-xs font-semibold px-2 sm:px-4 py-2 border-b-2 border-transparent data-[state=active]:border-copper text-center whitespace-normal sm:whitespace-nowrap cursor-pointer">
             Upload Image File
           </TabsTrigger>
-          <TabsTrigger value="url" className="w-full font-mono text-[10px] sm:text-xs uppercase tracking-wider sm:tracking-widest px-1 sm:px-4 py-2 border-b-2 border-transparent data-[state=active]:border-signal text-center whitespace-normal sm:whitespace-nowrap">
+          <TabsTrigger value="url" className="w-full font-sans text-xs font-semibold px-2 sm:px-4 py-2 border-b-2 border-transparent data-[state=active]:border-copper text-center whitespace-normal sm:whitespace-nowrap cursor-pointer">
             Paste Image URL
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="upload" className="mt-0">
           {uploading ? (
-            <div className="flex flex-col items-center justify-center border-2 border-dashed border-signal aspect-video w-full bg-background/5">
+            <div className="flex flex-col items-center justify-center border-2 border-dashed border-copper rounded-xl aspect-video w-full bg-copper/5">
               <div className="text-center flex flex-col items-center gap-3">
-                <Loader2 className="h-8 w-8 text-signal animate-spin" />
-                <p className="font-mono text-[10px] uppercase tracking-widest text-signal animate-pulse">
-                  UPLOADING_IMAGE_TO_STORAGE...
+                <Loader2 className="h-8 w-8 text-copper animate-spin" />
+                <p className="font-sans text-xs font-medium text-copper animate-pulse">
+                  Uploading image…
                 </p>
               </div>
             </div>
           ) : bannerUrl ? (
-            <label className="relative flex border-2 border-foreground/30 aspect-video w-full overflow-hidden bg-void/50 group cursor-pointer select-none">
+            <label
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={(e) => void handleDrop(e)}
+              className={`relative flex border-2 aspect-video w-full overflow-hidden rounded-xl bg-stone-950/50 group cursor-pointer transition-colors ${
+                isDragging ? 'border-copper bg-copper/10' : 'border-border/60'
+              }`}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={getSafeSrc(bannerUrl)}
                 alt="Event banner preview"
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-void/60 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                <UploadCloud className="h-8 w-8 text-signal" />
-                <span className="font-mono text-[10px] text-signal uppercase tracking-widest">
-                  Click to replace image
+              <div
+                className={`absolute inset-0 bg-stone-950/65 flex flex-col items-center justify-center gap-2 transition-opacity duration-300 ${
+                  isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                }`}
+              >
+                <UploadCloud className="h-8 w-8 text-white" />
+                <span className="font-sans text-xs font-semibold text-white">
+                  {isDragging ? 'Drop image to replace' : 'Click or drop a new image to replace'}
                 </span>
               </div>
               <input
@@ -171,15 +203,24 @@ export function EventBannerInput({ defaultValue }: EventBannerInputProps) {
               />
             </label>
           ) : (
-            <label className="flex flex-col items-center justify-center border-2 border-dashed border-foreground/20 hover:border-foreground/50 aspect-video w-full cursor-pointer transition-all bg-background/5 hover:bg-background/20 group">
+            <label
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={(e) => void handleDrop(e)}
+              className={`flex flex-col items-center justify-center border-2 border-dashed aspect-video w-full rounded-xl cursor-pointer transition-all group ${
+                isDragging
+                  ? 'border-copper bg-copper/10'
+                  : 'border-border/60 hover:border-copper/60 bg-background/40 hover:bg-copper/5'
+              }`}
+            >
               <div className="text-center p-6 flex flex-col items-center gap-3">
-                <UploadCloud className="h-10 w-10 text-foreground/40 group-hover:text-signal group-hover:scale-105 transition-all" />
+                <UploadCloud className={`h-10 w-10 transition-all ${isDragging ? 'text-copper scale-105' : 'text-muted-foreground group-hover:text-copper group-hover:scale-105'}`} />
                 <div className="space-y-1">
-                  <p className="font-display text-base uppercase text-foreground leading-none">
-                    Drag & drop or click to upload
+                  <p className="font-sans text-sm font-semibold text-foreground leading-snug">
+                    {isDragging ? 'Drop image here to upload' : 'Drag & drop or click to upload'}
                   </p>
-                  <p className="font-mono text-[9px] uppercase tracking-widest text-foreground/40 mt-1">
-                    PNG, JPG, WEBP up to 5MB
+                  <p className="font-sans text-xs text-muted-foreground">
+                    PNG, JPG, WEBP up to 10MB
                   </p>
                 </div>
               </div>
@@ -197,7 +238,7 @@ export function EventBannerInput({ defaultValue }: EventBannerInputProps) {
         <TabsContent value="url" className="mt-0 space-y-3">
           <div className="flex flex-col gap-2">
             <div className="relative">
-              <Link2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/40" />
+              <Link2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <input
                 type="url"
                 placeholder="https://images.unsplash.com/... or similar"
@@ -207,31 +248,31 @@ export function EventBannerInput({ defaultValue }: EventBannerInputProps) {
               />
             </div>
             <p className={hintCls}>
-              Paste any direct image URL. Great for hosting banners on Unsplash, Imgur, or postimg.
+              Paste a direct link to an image (e.g. Unsplash or Imgur).
             </p>
           </div>
         </TabsContent>
       </Tabs>
 
       {bannerUrl && activeTab === 'url' && (
-        <div className="relative border-2 border-foreground/30 aspect-video w-full overflow-hidden bg-void/50 group select-none mt-2">
+        <div className="relative border border-border/60 rounded-xl aspect-video w-full overflow-hidden bg-stone-950/50 group mt-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={getSafeSrc(bannerUrl)}
             alt="Event banner preview"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
-          <div className="absolute inset-0 bg-linear-to-t from-void/80 to-transparent flex items-end p-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-            <span className="font-mono text-[9px] text-white uppercase tracking-widest">
-              BANNER_ATTACHED // PREVIEW_READY
+          <div className="absolute inset-0 bg-linear-to-t from-stone-950/80 to-transparent flex items-end p-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+            <span className="font-sans text-xs font-medium text-white">
+              Banner ready
             </span>
           </div>
         </div>
       )}
 
       {error && (
-        <p className="font-mono text-[9px] uppercase tracking-wide text-denied">
-          ⚠ {error}
+        <p className="font-sans text-xs font-medium text-red-600 dark:text-red-400">
+          {error}
         </p>
       )}
     </div>

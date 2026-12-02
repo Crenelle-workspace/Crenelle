@@ -312,8 +312,7 @@ export function HomeClient({
             {greeting}, {displayName}.
           </h1>
           <p className="font-sans text-xs sm:text-sm text-muted-foreground max-w-xl">
-            Here is what needs your attention across your events and door
-            operations.
+            Here is what needs your attention across your events and check-ins.
           </p>
         </div>
 
@@ -556,279 +555,327 @@ export function HomeClient({
           )}
         </article>
 
-        {/* Right 5 cols: Needs Attention Card */}
+        {/* Right 5 cols: Quick Start Guide (0 events) or Needs Attention Card */}
         <aside className="lg:col-span-5 rounded-3xl border border-border/50 bg-card/45 backdrop-blur-xl p-6 sm:p-7 flex flex-col justify-between gap-6 shadow-xs">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
+          {eventSummaries.length === 0 ? (
+            <div className="space-y-5">
               <div>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
-                  Needs attention
+                  How Crenelle works
                 </h2>
-                <p className="font-sans text-xs text-muted-foreground">
-                  {displayedAttention.length === 0
-                    ? "Everything is up to date"
-                    : `${attentionItems.length} ${
-                        attentionItems.length === 1
-                          ? "item requires"
-                          : "items require"
-                      } review`}
+                <p className="font-sans text-xs text-muted-foreground mt-0.5">
+                  Three simple steps from planning to door check-in
                 </p>
               </div>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-copper/10 text-copper border border-copper/20">
-                Action Center
-              </span>
-            </div>
-
-            {displayedAttention.length === 0 ? (
-              <div className="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 flex items-center gap-3">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <div>
-                  <p className="font-sans text-xs font-bold text-foreground">
-                    All caught up across your workspace
-                  </p>
-                  <p className="font-sans text-[11px] text-muted-foreground mt-0.5">
-                    Registrations, scanner links, and workspace preferences are
-                    ready.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="divide-y divide-border/40">
-                {displayedAttention.map((item) => (
-                  <div
-                    key={item.id}
-                    className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-8 h-8 rounded-xl bg-copper/10 border border-copper/25 text-copper flex items-center justify-center font-mono text-xs font-bold shrink-0">
-                        {item.icon === "alert" ? (
-                          "!"
-                        ) : item.icon === "scanner" ? (
-                          <QrCode className="h-3.5 w-3.5" />
-                        ) : item.icon === "setup" ? (
-                          <Sparkles className="h-3.5 w-3.5" />
-                        ) : (
-                          "↗"
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-sans text-xs font-bold text-foreground truncate">
-                          {item.title}
-                        </p>
-                        <p className="font-sans text-[11px] text-muted-foreground truncate">
-                          {item.subtitle}
-                        </p>
-                      </div>
+              <ol className="space-y-3.5">
+                {[
+                  {
+                    step: "1",
+                    title: "Create your event",
+                    desc: "Set your date, venue, and whether guests register publicly or by invite.",
+                  },
+                  {
+                    step: "2",
+                    title: "Add guests or share your link",
+                    desc: "Accepted guests receive their QR entry pass automatically by email.",
+                  },
+                  {
+                    step: "3",
+                    title: "Check guests in at the door",
+                    desc: "Send a scanner link to any usher’s phone browser — no app download needed.",
+                  },
+                ].map((item) => (
+                  <li key={item.step} className="flex items-start gap-3">
+                    <span className="h-6 w-6 rounded-full bg-copper/15 border border-copper/30 text-copper font-sans text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      {item.step}
+                    </span>
+                    <div>
+                      <p className="font-sans text-xs font-bold text-foreground">{item.title}</p>
+                      <p className="font-sans text-[11px] text-muted-foreground leading-relaxed mt-0.5">
+                        {item.desc}
+                      </p>
                     </div>
-
-                    <Link
-                      href={item.href}
-                      className="font-sans text-xs font-bold text-copper hover:underline shrink-0"
-                    >
-                      {item.actionLabel}
-                    </Link>
-                  </div>
+                  </li>
                 ))}
-              </div>
-            )}
-          </div>
-
-          {/* Door Readiness Pill */}
-          <div
-            className={`px-4 py-3 rounded-2xl border text-xs font-sans font-semibold flex items-center justify-between gap-2 ${
-              totalActiveScanners > 0
-                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                : "bg-stone-500/10 border-border/40 text-muted-foreground"
-            }`}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span className="truncate">
-                {totalActiveScanners > 0
-                  ? `Door setup ready · ${totalActiveScanners} active scanner ${
-                      totalActiveScanners === 1 ? "link" : "links"
-                    }`
-                  : "No active scanner links deployed yet"}
-              </span>
+              </ol>
             </div>
-            <Link
-              href={
-                focusSummary
-                  ? `/events/${focusSummary.event.id}/scanner-links`
-                  : "/events"
-              }
-              className="font-mono text-[10px] font-bold uppercase tracking-wider underline shrink-0"
-            >
-              Scanners
-            </Link>
-          </div>
+          ) : (
+            <>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
+                      Needs attention
+                    </h2>
+                    <p className="font-sans text-xs text-muted-foreground">
+                      {displayedAttention.length === 0
+                        ? "Everything is up to date"
+                        : `${attentionItems.length} ${
+                            attentionItems.length === 1
+                              ? "item requires"
+                              : "items require"
+                          } review`}
+                    </p>
+                  </div>
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-copper/10 text-copper border border-copper/20">
+                    Action Center
+                  </span>
+                </div>
+
+                {displayedAttention.length === 0 ? (
+                  <div className="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 flex items-center gap-3">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <div>
+                      <p className="font-sans text-xs font-bold text-foreground">
+                        All caught up across your workspace
+                      </p>
+                      <p className="font-sans text-[11px] text-muted-foreground mt-0.5">
+                        Registrations, scanner links, and workspace preferences are
+                        ready.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border/40">
+                    {displayedAttention.map((item) => (
+                      <div
+                        key={item.id}
+                        className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-8 h-8 rounded-xl bg-copper/10 border border-copper/25 text-copper flex items-center justify-center font-mono text-xs font-bold shrink-0">
+                            {item.icon === "alert" ? (
+                              "!"
+                            ) : item.icon === "scanner" ? (
+                              <QrCode className="h-3.5 w-3.5" />
+                            ) : item.icon === "setup" ? (
+                              <Sparkles className="h-3.5 w-3.5" />
+                            ) : (
+                              "↗"
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-sans text-xs font-bold text-foreground truncate">
+                              {item.title}
+                            </p>
+                            <p className="font-sans text-[11px] text-muted-foreground truncate">
+                              {item.subtitle}
+                            </p>
+                          </div>
+                        </div>
+
+                        <Link
+                          href={item.href}
+                          className="font-sans text-xs font-bold text-copper hover:underline shrink-0"
+                        >
+                          {item.actionLabel}
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Door Readiness Pill */}
+              <div
+                className={`px-4 py-3 rounded-2xl border text-xs font-sans font-semibold flex items-center justify-between gap-2 ${
+                  totalActiveScanners > 0
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                    : "bg-stone-500/10 border-border/40 text-muted-foreground"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    {totalActiveScanners > 0
+                      ? `Door setup ready · ${totalActiveScanners} active scanner ${
+                          totalActiveScanners === 1 ? "link" : "links"
+                        }`
+                      : "No door scanner links created yet"}
+                  </span>
+                </div>
+                <Link
+                  href={
+                    focusSummary
+                      ? `/events/${focusSummary.event.id}/scanner-links`
+                      : "/events"
+                  }
+                  className="font-sans text-xs font-bold underline shrink-0"
+                >
+                  Scanner Links
+                </Link>
+              </div>
+            </>
+          )}
         </aside>
       </div>
 
       {/* ── 3. REGISTRATION PULSE (14 DAYS) + RECENT ACTIVITY ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left 7 cols: Registration Pulse Chart */}
-        <article className="lg:col-span-7 rounded-3xl border border-border/50 bg-card/45 backdrop-blur-xl p-6 sm:p-7 flex flex-col justify-between shadow-xs">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
-                  Registration pulse
-                </h2>
-                <p className="font-sans text-xs text-muted-foreground">
-                  Guest additions & registrations over the last 14 days
-                </p>
+      {eventSummaries.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left 7 cols: Registration Pulse Chart */}
+          <article className="lg:col-span-7 rounded-3xl border border-border/50 bg-card/45 backdrop-blur-xl p-6 sm:p-7 flex flex-col justify-between shadow-xs">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
+                    Registration pulse
+                  </h2>
+                  <p className="font-sans text-xs text-muted-foreground">
+                    Guest additions &amp; registrations over the last 14 days
+                  </p>
+                </div>
+                <Link
+                  href="/events"
+                  className="font-sans text-xs font-bold text-copper hover:underline"
+                >
+                  View events →
+                </Link>
               </div>
+
+              <div className="flex items-baseline gap-3 mt-5">
+                <strong className="font-display text-4xl sm:text-5xl font-bold text-foreground leading-none">
+                  {totalRegistrations.toLocaleString()}
+                </strong>
+                <div className="font-sans text-xs text-muted-foreground">
+                  <span>total guests across events</span>
+                  {addedThisWeek > 0 && (
+                    <span className="block font-bold text-emerald-600 dark:text-emerald-400">
+                      +{addedThisWeek} this week
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Smooth SVG Area + Line Chart */}
+            <div className="mt-6">
+              <div className="h-40 w-full overflow-hidden">
+                <svg
+                  viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                  preserveAspectRatio="none"
+                  className="w-full h-full overflow-visible"
+                  aria-label="14-day registration trend chart"
+                >
+                  <defs>
+                    <linearGradient
+                      id="crenelle-pulse-area"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="0%" stopColor="#bf822d" stopOpacity="0.28" />
+                      <stop offset="100%" stopColor="#bf822d" stopOpacity="0.0" />
+                    </linearGradient>
+                  </defs>
+                  {areaPath && (
+                    <path d={areaPath} fill="url(#crenelle-pulse-area)" />
+                  )}
+                  {linePath && (
+                    <path
+                      d={linePath}
+                      fill="none"
+                      stroke="#bf822d"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  )}
+                </svg>
+              </div>
+              {pulsePoints.length >= 3 && (
+                <div className="flex items-center justify-between pt-2 border-t border-border/30 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <span>{pulsePoints[0]?.dateLabel}</span>
+                  <span>
+                    {pulsePoints[Math.floor(pulsePoints.length / 2)]?.dateLabel}
+                  </span>
+                  <span>{pulsePoints[pulsePoints.length - 1]?.dateLabel}</span>
+                </div>
+              )}
+            </div>
+          </article>
+
+          {/* Right 5 cols: Recent Activity */}
+          <aside className="lg:col-span-5 rounded-3xl border border-border/50 bg-card/45 backdrop-blur-xl p-6 sm:p-7 flex flex-col justify-between shadow-xs">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
+                    Recent activity
+                  </h2>
+                  <p className="font-sans text-xs text-muted-foreground">
+                    Live updates across your workspace
+                  </p>
+                </div>
+                <Link
+                  href="/finances"
+                  className="font-sans text-xs font-bold text-copper hover:underline"
+                >
+                  View Finances →
+                </Link>
+              </div>
+
+              {recentActivity.length === 0 ? (
+                <div className="py-12 text-center space-y-2">
+                  <Activity className="h-7 w-7 text-muted-foreground/50 mx-auto" />
+                  <p className="font-sans text-xs font-bold text-foreground">
+                    No recent activity yet
+                  </p>
+                  <p className="font-sans text-[11px] text-muted-foreground max-w-xs mx-auto">
+                    Guest registrations, ticket purchases, and door check-ins will
+                    appear here automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border/40">
+                  {recentActivity.map((act) => (
+                    <Link
+                      key={act.id}
+                      href={act.href}
+                      className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 group hover:opacity-90 transition-opacity"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-8 h-8 rounded-full flex items-center justify-center font-mono text-[10px] font-bold shrink-0 ${
+                            act.type === "payment"
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                              : act.type === "checkin"
+                                ? "bg-copper/15 text-copper border border-copper/30"
+                                : "bg-stone-500/10 text-foreground border border-border/40"
+                          }`}
+                        >
+                          {act.initials}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-sans text-xs font-bold text-foreground group-hover:text-copper transition-colors truncate">
+                            {act.title}
+                          </p>
+                          <p className="font-sans text-[11px] text-muted-foreground truncate">
+                            {act.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] text-muted-foreground shrink-0">
+                        {formatRelativeTime(act.timestamp)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-border/30 flex items-center justify-between text-[11px] font-sans text-muted-foreground">
+              <span>Live updates enabled</span>
               <Link
                 href="/events"
-                className="font-sans text-xs font-bold text-copper hover:underline"
+                className="font-bold text-foreground hover:text-copper"
               >
-                View events →
+                All events →
               </Link>
             </div>
-
-            <div className="flex items-baseline gap-3 mt-5">
-              <strong className="font-display text-4xl sm:text-5xl font-bold text-foreground leading-none">
-                {totalRegistrations.toLocaleString()}
-              </strong>
-              <div className="font-sans text-xs text-muted-foreground">
-                <span>total guests across events</span>
-                {addedThisWeek > 0 && (
-                  <span className="block font-bold text-emerald-600 dark:text-emerald-400">
-                    +{addedThisWeek} this week
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Smooth SVG Area + Line Chart */}
-          <div className="mt-6">
-            <div className="h-40 w-full overflow-hidden">
-              <svg
-                viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                preserveAspectRatio="none"
-                className="w-full h-full overflow-visible"
-                aria-label="14-day registration trend chart"
-              >
-                <defs>
-                  <linearGradient
-                    id="crenelle-pulse-area"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop offset="0%" stopColor="#bf822d" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#bf822d" stopOpacity="0.0" />
-                  </linearGradient>
-                </defs>
-                {areaPath && (
-                  <path d={areaPath} fill="url(#crenelle-pulse-area)" />
-                )}
-                {linePath && (
-                  <path
-                    d={linePath}
-                    fill="none"
-                    stroke="#bf822d"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                )}
-              </svg>
-            </div>
-            {pulsePoints.length >= 3 && (
-              <div className="flex items-center justify-between pt-2 border-t border-border/30 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                <span>{pulsePoints[0]?.dateLabel}</span>
-                <span>
-                  {pulsePoints[Math.floor(pulsePoints.length / 2)]?.dateLabel}
-                </span>
-                <span>{pulsePoints[pulsePoints.length - 1]?.dateLabel}</span>
-              </div>
-            )}
-          </div>
-        </article>
-
-        {/* Right 5 cols: Recent Activity */}
-        <aside className="lg:col-span-5 rounded-3xl border border-border/50 bg-card/45 backdrop-blur-xl p-6 sm:p-7 flex flex-col justify-between shadow-xs">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
-                  Recent activity
-                </h2>
-                <p className="font-sans text-xs text-muted-foreground">
-                  Live updates across your workspace
-                </p>
-              </div>
-              <Link
-                href="/finances"
-                className="font-sans text-xs font-bold text-copper hover:underline"
-              >
-                Ledger →
-              </Link>
-            </div>
-
-            {recentActivity.length === 0 ? (
-              <div className="py-12 text-center space-y-2">
-                <Activity className="h-7 w-7 text-muted-foreground/50 mx-auto" />
-                <p className="font-sans text-xs font-bold text-foreground">
-                  No recent activity yet
-                </p>
-                <p className="font-sans text-[11px] text-muted-foreground max-w-xs mx-auto">
-                  Guest registrations, ticket purchases, and door check-ins will
-                  appear here automatically.
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border/40">
-                {recentActivity.map((act) => (
-                  <Link
-                    key={act.id}
-                    href={act.href}
-                    className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 group hover:opacity-90 transition-opacity"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`w-8 h-8 rounded-full flex items-center justify-center font-mono text-[10px] font-bold shrink-0 ${
-                          act.type === "payment"
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                            : act.type === "checkin"
-                              ? "bg-copper/15 text-copper border border-copper/30"
-                              : "bg-stone-500/10 text-foreground border border-border/40"
-                        }`}
-                      >
-                        {act.initials}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-sans text-xs font-bold text-foreground group-hover:text-copper transition-colors truncate">
-                          {act.title}
-                        </p>
-                        <p className="font-sans text-[11px] text-muted-foreground truncate">
-                          {act.subtitle}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="font-mono text-[10px] text-muted-foreground shrink-0">
-                      {formatRelativeTime(act.timestamp)}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="pt-3 border-t border-border/30 flex items-center justify-between text-[11px] font-sans text-muted-foreground">
-            <span>Synced with Crenelle Realtime</span>
-            <Link
-              href="/events"
-              className="font-bold text-foreground hover:text-copper"
-            >
-              All events →
-            </Link>
-          </div>
-        </aside>
-      </div>
+          </aside>
+        </div>
+      )}
 
       {/* ── 4. YOUR EVENTS SNAPSHOT GRID ── */}
       {eventSummaries.length > 0 && (

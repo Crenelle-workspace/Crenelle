@@ -11,12 +11,14 @@ import { cn } from '@/lib/utils'
 function CheckEmailCard() {
   const searchParams = useSearchParams()
   const emailParam = searchParams.get('email') ?? ''
-  const displayEmail = emailParam ? decodeURIComponent(emailParam) : null
+  const initialEmail = emailParam ? decodeURIComponent(emailParam) : ''
 
+  const [manualEmail, setManualEmail] = useState(initialEmail)
   const [resendState, setResendState] = useState<'idle' | 'loading' | 'sent' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  // 60-second cooldown after a resend so users can't spam
   const [cooldown, setCooldown] = useState(0)
+
+  const targetEmail = (initialEmail || manualEmail).trim()
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -25,11 +27,11 @@ function CheckEmailCard() {
   }, [cooldown])
 
   async function handleResend() {
-    if (!displayEmail || resendState === 'loading' || cooldown > 0) return
+    if (!targetEmail || resendState === 'loading' || cooldown > 0) return
     setResendState('loading')
     setErrorMsg(null)
 
-    const result = await resendConfirmationEmail(displayEmail)
+    const result = await resendConfirmationEmail(targetEmail)
 
     if (result?.error) {
       setResendState('error')
@@ -37,7 +39,6 @@ function CheckEmailCard() {
     } else {
       setResendState('sent')
       setCooldown(60)
-      // Reset 'sent' badge after 4 s so user can trigger again after cooldown
       setTimeout(() => setResendState('idle'), 4_000)
     }
   }
@@ -49,8 +50,7 @@ function CheckEmailCard() {
   ]
 
   return (
-    <div className="w-full bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-8 sm:p-10 shadow-2xl relative select-none overflow-hidden">
-
+    <div className="w-full bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden">
       {/* Ambient copper glow behind the icon */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-32 bg-copper/10 blur-3xl rounded-full pointer-events-none" />
 
@@ -58,7 +58,6 @@ function CheckEmailCard() {
       <div className="relative flex justify-center mb-6">
         <div className="relative size-16 flex items-center justify-center rounded-2xl bg-copper/10 border border-copper/20 shadow-lg shadow-copper/10">
           <Mail className="size-7 text-copper" strokeWidth={1.5} />
-          {/* Animated ping ring */}
           <span className="absolute inset-0 rounded-2xl border border-copper/30 animate-ping opacity-40" />
         </div>
       </div>
@@ -71,12 +70,18 @@ function CheckEmailCard() {
         <h1 className="font-sans text-2xl font-black text-foreground tracking-tight">
           Check your inbox
         </h1>
-        <p className="font-sans text-xs text-muted-foreground mt-2 leading-relaxed">
-          We sent a confirmation link to
-        </p>
-        {displayEmail && (
-          <p className="font-mono text-sm font-bold text-foreground mt-1 truncate max-w-xs mx-auto">
-            {displayEmail}
+        {initialEmail ? (
+          <>
+            <p className="font-sans text-xs text-muted-foreground mt-2 leading-relaxed">
+              We sent a confirmation link to
+            </p>
+            <p className="font-mono text-sm font-bold text-foreground mt-1 truncate max-w-xs mx-auto">
+              {initialEmail}
+            </p>
+          </>
+        ) : (
+          <p className="font-sans text-xs text-muted-foreground mt-2 leading-relaxed">
+            We sent a confirmation link to your email address.
           </p>
         )}
       </div>
@@ -95,50 +100,59 @@ function CheckEmailCard() {
         ))}
       </div>
 
-      {/* Resend button */}
-      {displayEmail && (
-        <div className="flex flex-col gap-2 mb-6">
-          {errorMsg && (
-            <div
-              role="alert"
-              className="border-l-2 border-red-500 bg-red-500/10 px-4 py-3 rounded-r-xl font-sans text-xs text-red-400 leading-relaxed"
-            >
-              {errorMsg}
-            </div>
-          )}
+      {/* Resend section (always usable even without ?email=) */}
+      <div className="flex flex-col gap-2.5 mb-6">
+        {!initialEmail && (
+          <input
+            type="email"
+            value={manualEmail}
+            onChange={(e) => setManualEmail(e.target.value)}
+            placeholder="Enter your email to resend link"
+            aria-label="Email address for resending confirmation"
+            className="w-full bg-background/80 dark:bg-stone-900/50 border border-border/50 text-foreground font-sans text-sm px-4 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
+          />
+        )}
 
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={resendState === 'loading' || cooldown > 0}
-            className={cn(
-              'w-full flex items-center justify-center gap-2 font-sans text-xs font-bold px-6 py-3 rounded-full border transition-all duration-300',
-              resendState === 'sent'
-                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 cursor-default'
-                : 'border-border/50 bg-card/60 text-muted-foreground hover:border-copper/40 hover:text-copper disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
-            )}
+        {errorMsg && (
+          <div
+            role="alert"
+            className="border-l-2 border-red-500 bg-red-500/10 px-4 py-3 rounded-r-xl font-sans text-xs text-red-600 dark:text-red-400 font-medium leading-relaxed"
           >
-            {resendState === 'loading' ? (
-              <>
-                <RefreshCw className="size-3.5 animate-spin" />
-                Sending…
-              </>
-            ) : resendState === 'sent' ? (
-              <>
-                <CheckCircle2 className="size-3.5" />
-                Email sent!
-              </>
-            ) : cooldown > 0 ? (
-              `Resend in ${cooldown}s`
-            ) : (
-              <>
-                <RefreshCw className="size-3.5" />
-                Didn&apos;t receive it? Resend
-              </>
-            )}
-          </button>
-        </div>
-      )}
+            {errorMsg}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={!targetEmail || resendState === 'loading' || cooldown > 0}
+          className={cn(
+            'w-full flex items-center justify-center gap-2 font-sans text-xs font-bold px-6 py-3 rounded-full border transition-all duration-300',
+            resendState === 'sent'
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 cursor-default'
+              : 'border-border/50 bg-card/60 text-muted-foreground hover:border-copper/40 hover:text-copper disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
+          )}
+        >
+          {resendState === 'loading' ? (
+            <>
+              <RefreshCw className="size-3.5 animate-spin" />
+              Sending…
+            </>
+          ) : resendState === 'sent' ? (
+            <>
+              <CheckCircle2 className="size-3.5" />
+              Email sent!
+            </>
+          ) : cooldown > 0 ? (
+            `Resend in ${cooldown}s`
+          ) : (
+            <>
+              <RefreshCw className="size-3.5" />
+              Didn&apos;t receive it? Resend
+            </>
+          )}
+        </button>
+      </div>
 
       {/* Divider */}
       <div className="relative flex py-4 items-center">
@@ -166,15 +180,14 @@ function CheckEmailCard() {
         </p>
       </div>
 
-      {/* Fine print */}
-      <p className="font-mono text-[9px] text-muted-foreground/40 text-center mt-6 leading-relaxed uppercase tracking-widest">
-        Check your spam folder if you don&apos;t see it
+      {/* Readable spam hint */}
+      <p className="font-sans text-xs text-muted-foreground text-center mt-6 leading-relaxed">
+        Check your spam or junk folder if you don&apos;t see it within a minute.
       </p>
     </div>
   )
 }
 
-// ── Page wrapper with Suspense (required for useSearchParams in Next.js) ──────
 export default function CheckEmailPage() {
   return (
     <Suspense fallback={

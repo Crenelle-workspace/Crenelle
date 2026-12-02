@@ -11,7 +11,7 @@ import { ProfileActions } from './profile-actions'
 import { EmptyState } from '@/components/empty-state'
 
 export const metadata = {
-  title: 'Sender Profiles',
+  title: 'Email Senders',
 }
 
 export default async function SenderProfilesPage() {
@@ -35,33 +35,34 @@ export default async function SenderProfilesPage() {
           className="font-display font-semibold text-foreground leading-[0.95] tracking-tight mb-2"
           style={{ fontSize: 'clamp(28px, 4vw, 44px)' }}
         >
-          Sender profiles
+          Email senders
         </h1>
         <p className="font-sans text-sm text-muted-foreground">
-          Create branded email identities for different organisations or sub-brands.
-          Assign one to each event so guests instantly recognise who is contacting them.
+          Set the brand name guests see on event emails and choose which inbox receives their replies.
         </p>
       </div>
 
       {/* ── How it works callout ── */}
-      <div className="mb-8 p-4 border border-border bg-card">
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-copper mb-2">How it works</p>
+      <div className="mb-8 p-5 rounded-2xl border border-border bg-card">
+        <p className="font-sans text-xs font-bold text-copper mb-2">How it works</p>
         <p className="font-sans text-xs text-muted-foreground leading-relaxed">
-          When you send invitations or reminders for an event, the email{' '}
-          <span className="text-foreground font-medium">From:</span> field shows the profile&apos;s
-          display name, and replies go to its reply-to address — not your account email.
-          The sending domain stays fixed (configured by your admin).
+          Emails are delivered reliably from Crenelle&apos;s verified sending address, with{' '}
+          <span className="text-foreground font-semibold">your brand name</span> shown as the sender.
+          When a guest hits Reply, it goes straight to the reply email you choose here.
         </p>
-        <div className="mt-3 p-3 bg-muted/50 font-mono text-[10px] text-muted-foreground">
-          From: <span className="text-foreground">Acme Foundation &lt;noreply@yourdomain.com&gt;</span>
-          <br />
-          Reply-To: <span className="text-foreground">events@acmefoundation.org</span>
+        <div className="mt-3 p-3.5 rounded-xl bg-muted/50 font-sans text-xs text-muted-foreground space-y-1">
+          <div>
+            Shown as: <span className="text-foreground font-medium">Acme Foundation via Crenelle</span>
+          </div>
+          <div>
+            Guest replies go to: <span className="text-foreground font-medium">events@acmefoundation.org</span>
+          </div>
         </div>
       </div>
 
       {/* ── Profile list ── */}
       {list.length > 0 && (
-        <div className="mb-8 flex flex-col divide-y divide-border border border-border" role="list">
+        <div className="mb-8 flex flex-col divide-y divide-border border border-border rounded-2xl overflow-hidden" role="list">
           {list.map((profile) => (
             <ProfileActions
               key={profile.id}
@@ -77,22 +78,22 @@ export default async function SenderProfilesPage() {
       {list.length === 0 && (
         <EmptyState
           icon={<Mail className="h-10 w-10" />}
-          title="No Sender Profiles Yet"
-          subtitle="Create a sender profile below to define your organization's sending display name and reply-to email"
+          title="No Email Senders Yet"
+          subtitle="Create an email sender below so guests see your brand name and can reply directly to your inbox"
           className="mb-8"
         />
       )}
 
       {/* ── Create new profile ── */}
-      <div className="border border-border bg-card">
+      <div className="border border-border bg-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-3">
           <div className="w-1 h-4 bg-copper shrink-0" aria-hidden="true" />
           <h2 className="font-sans text-xs font-semibold text-foreground">
-            New profile
+            Add email sender
           </h2>
         </div>
         <div className="px-6 py-6">
-          <ProfileForm />
+          <ProfileForm isFirstProfile={list.length === 0} />
         </div>
       </div>
     </div>

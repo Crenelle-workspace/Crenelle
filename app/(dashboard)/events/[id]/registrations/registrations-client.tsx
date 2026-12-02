@@ -524,7 +524,7 @@ export default function RegistrationsPage({
                 aria-label="Export registrations and question answers"
               >
                 <Download className="h-4 w-4 text-copper" />
-                Export Answers
+                Export Registrations
                 <ChevronDown className="h-3 w-3 opacity-60 ml-0.5" />
               </Button>
             </DropdownMenuTrigger>
@@ -641,7 +641,10 @@ export default function RegistrationsPage({
           {(['all', 'pending', 'accepted', 'rejected', 'waitlist'] as const).map((f) => (
             <button
               key={f}
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f)
+                setSelectedIds([])
+              }}
               className={`font-sans text-xs px-3.5 sm:px-4 py-2 transition-colors shrink-0 whitespace-nowrap ${
                 filter === f
                   ? 'bg-foreground text-background font-bold'
@@ -654,7 +657,7 @@ export default function RegistrationsPage({
         </div>
 
         <div className="flex items-center gap-2 flex-1 sm:max-w-md justify-end">
-          {counts.pending > 0 && (
+          {canManageGuests && counts.pending > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -906,7 +909,20 @@ export default function RegistrationsPage({
                       </>
                     )}
                     {reg.status === 'rejected' && (
-                      <XCircle className="h-4 w-4 text-red-600/70 dark:text-red-400/70 shrink-0" />
+                      <>
+                        {canManageGuests && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2.5 text-[11px] gap-1 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 rounded-full shrink-0"
+                            onClick={() => handleAccept(reg)}
+                            aria-label={`Accept ${reg.full_name}`}
+                          >
+                            <Check className="h-3 w-3" /> Accept
+                          </Button>
+                        )}
+                        <XCircle className="h-4 w-4 text-red-600/70 dark:text-red-400/70 shrink-0" />
+                      </>
                     )}
                     {reg.status === 'waitlist' && counts.waitlist > 0 && (
                       <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -1040,6 +1056,41 @@ export default function RegistrationsPage({
                       </div>
                     )
                   )}
+                  {reg.status === 'accepted' && canManageGuests && (
+                    <div className="flex items-center justify-end pt-2 border-t border-border/20 pl-7">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={resendingId === reg.id}
+                        className="h-8 px-3 text-xs gap-1.5 text-copper border border-copper/30 hover:bg-copper/10 rounded-full"
+                        onClick={() => handleResendPass(reg)}
+                      >
+                        {resendingId === reg.id ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-copper" />
+                            Sending...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" />
+                            Resend Pass
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
+                  {reg.status === 'rejected' && canManageGuests && (
+                    <div className="flex items-center justify-end pt-2 border-t border-border/20 pl-7">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-3 text-xs gap-1.5 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 rounded-full"
+                        onClick={() => handleAccept(reg)}
+                      >
+                        <Check className="h-3.5 w-3.5" /> Accept
+                      </Button>
+                    </div>
+                  )}
                   {/* Mobile answers button */}
                   {eventQuestions.length > 0 && reg.custom_answers && (
                     <div className="flex items-center justify-end pt-2 border-t border-border/20 pl-7">
@@ -1118,10 +1169,10 @@ export default function RegistrationsPage({
         open={!!rejectTarget}
         onOpenChange={(open) => !open && setRejectTarget(null)}
         title="Reject Registration"
-        description="This action cannot be undone."
+        description="Confirm rejection"
         subject={rejectTarget?.full_name}
         subjectLabel="Registrant"
-        body="This person will not receive an invitation. You can revisit this later if needed."
+        body="This person will not receive an invitation. You can revisit or accept them later if needed."
         confirmLabel="Reject Registration"
         isPending={isSubmitting}
         onConfirm={confirmReject}

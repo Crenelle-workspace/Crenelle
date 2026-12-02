@@ -62,25 +62,20 @@ export default async function EventLayout({
   const access = await getEventAccess(id)
   if (!access.role) notFound() // no access at all
 
-  // Build tab list based on event type and role
-  const baseTabs = [
-    { label: 'Overview',       href: '' },
-    { label: 'Tickets',        href: '/tickets' },
-    { label: 'Guests',         href: '/guests' },
+  // Build chronological tab list based on event type and role
+  const tabs = [
+    { label: 'Overview', href: '' },
+    { label: 'Tickets', href: '/tickets' },
+    ...(event.event_type === 'open'
+      ? [{ label: 'Registrations', href: '/registrations' }]
+      : []),
+    { label: 'Guests', href: '/guests' },
+    { label: 'Email Theme', href: '/email' },
+    { label: 'Print Passes', href: '/cards' },
+    { label: 'Scanner Links', href: '/scanner-links' },
     { label: 'Live Dashboard', href: '/dashboard' },
-    { label: 'Scanner Links',  href: '/scanner-links' },
-    { label: 'Email',          href: '/email' },
-    { label: 'Passes',         href: '/cards' },
+    ...(access.isOwner ? [{ label: 'Team', href: '/team' }] : []),
   ]
-
-  const tabs = [...baseTabs]
-  if (event.event_type === 'open') {
-    tabs.splice(2, 0, { label: 'Registrations', href: '/registrations' })
-  }
-  // Team tab only visible to the owner
-  if (access.isOwner) {
-    tabs.push({ label: 'Team', href: '/team' })
-  }
 
   return (
     <div>

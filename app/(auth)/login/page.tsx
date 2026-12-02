@@ -2,14 +2,20 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { login } from '@/app/actions/auth'
-import { loginSchema } from '@/lib/validations/auth'
+import { Eye, EyeOff, RefreshCw } from 'lucide-react'
+import { login, resendConfirmationEmail } from '@/app/actions/auth'
+import { loginSchema, formatAuthError } from '@/lib/validations/auth'
 import { ZodError } from 'zod'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 
 export default function LoginPage() {
+  const [email, setEmail] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
 
@@ -25,12 +31,17 @@ export default function LoginPage() {
     if (googleLoading) return
     setLoading(true)
     setError(null)
-    
+    setUnconfirmedEmail(null)
+
     try {
       const data = Object.fromEntries(formData.entries())
       loginSchema.parse(data)
     } catch (err) {
-      setError(err instanceof ZodError ? err.issues[0].message : 'An unexpected error occurred')
+      setError(
+        err instanceof ZodError
+          ? formatAuthError(err.issues[0].message)
+          : 'An unexpected error occurred'
+      )
       setLoading(false)
       return
     }
@@ -38,8 +49,24 @@ export default function LoginPage() {
     const result = await login(formData)
     if (result?.error) {
       setError(result.error)
+      if ('unconfirmedEmail' in result && typeof result.unconfirmedEmail === 'string') {
+        setUnconfirmedEmail(result.unconfirmedEmail)
+      }
       setLoading(false)
     }
+  }
+
+  async function handleResendConfirmation() {
+    const targetEmail = (unconfirmedEmail || email).trim()
+    if (!targetEmail || resending) return
+    setResending(true)
+    const res = await resendConfirmationEmail(targetEmail)
+    if (res?.error) {
+      toast.error(res.error)
+    } else {
+      toast.success(`Confirmation link sent to ${targetEmail}`)
+    }
+    setResending(false)
   }
 
   async function handleGoogleLogin() {
@@ -65,8 +92,12 @@ export default function LoginPage() {
     }
   }
 
+  const canOfferResend =
+    Boolean(unconfirmedEmail) ||
+    Boolean(error && error.toLowerCase().includes('expired') && email.includes('@'))
+
   return (
-    <div className="w-full bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-8 sm:p-10 shadow-2xl relative select-none">
+    <div className="w-full bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-8 sm:p-10 shadow-2xl relative">
       {/* Header */}
       <div className="mb-8 text-left">
         <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-copper bg-copper/10 border border-copper/20 px-2.5 py-1 rounded-full inline-block mb-3">
@@ -85,9 +116,20 @@ export default function LoginPage() {
           <div
             role="alert"
             aria-live="assertive"
-            className="border-l-2 border-red-500 bg-red-500/10 px-4 py-3 rounded-r-xl font-sans text-xs text-red-400 leading-relaxed"
+            className="border-l-2 border-red-500 bg-red-500/10 px-4 py-3 rounded-r-xl font-sans text-xs text-red-600 dark:text-red-400 font-medium leading-relaxed space-y-2"
           >
-            {error}
+            <p>{error}</p>
+            {canOfferResend && (
+              <button
+                type="button"
+                onClick={handleResendConfirmation}
+                disabled={resending}
+                className="inline-flex items-center gap-1.5 font-sans text-xs font-bold text-copper hover:underline underline-offset-4 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`size-3 ${resending ? 'animate-spin' : ''}`} />
+                {resending ? 'Sending confirmation...' : 'Resend confirmation email'}
+              </button>
+            )}
           </div>
         )}
 
@@ -101,24 +143,44 @@ export default function LoginPage() {
             type="email"
             autoComplete="email"
             required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="w-full bg-stone-900/30 dark:bg-stone-900/50 border border-border/40 text-foreground font-sans text-sm px-4 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
+            className="w-full bg-background/80 dark:bg-stone-900/50 border border-border/50 text-foreground font-sans text-sm px-4 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-password" className="font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
-            Password
-          </label>
-          <input
-            id="login-password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            placeholder="••••••••"
-            className="w-full bg-stone-900/30 dark:bg-stone-900/50 border border-border/40 text-foreground font-sans text-sm px-4 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
-          />
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="login-password" className="font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="font-sans text-[11px] font-semibold text-copper hover:underline underline-offset-4"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <input
+              id="login-password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              placeholder="••••••••"
+              className="w-full bg-background/80 dark:bg-stone-900/50 border border-border/50 text-foreground font-sans text-sm pl-4 pr-11 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
         </div>
 
         <button
@@ -164,7 +226,10 @@ export default function LoginPage() {
           Create one
         </Link>
       </p>
+
+      <p className="font-sans text-[11px] text-muted-foreground/80 mt-4 pt-4 border-t border-border/30 text-center leading-relaxed">
+        Attending an event? You don&apos;t need an account — check your email for your QR pass.
+      </p>
     </div>
   )
 }
-

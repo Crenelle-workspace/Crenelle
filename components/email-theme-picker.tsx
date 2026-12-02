@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from 'react'
 import { Check, Eye, Sparkles, Plane, LayoutTemplate, Moon, Flame, Maximize2, Lock } from 'lucide-react'
-import { ReadOnlyPill } from '@/components/read-only-pill'
 import { updateEventEmailTheme } from '@/app/actions/events'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -24,7 +23,7 @@ const THEME_OPTIONS: ThemeOption[] = [
     id: 'classic',
     name: 'Classic Ticket',
     subtitle: 'Default Entry Pass',
-    description: 'Minimalist beige layout with warm copper accents, clean monospace headers, and structured entry details.',
+    description: 'Clean warm cream layout with copper accents, crisp headings, and clear event details.',
     icon: LayoutTemplate,
     badge: 'DEFAULT',
     accentColor: '#BF8430',
@@ -33,7 +32,7 @@ const THEME_OPTIONS: ThemeOption[] = [
     id: 'boarding_pass',
     name: 'Flight Boarding Pass',
     subtitle: 'Airline Ticket Style',
-    description: 'Authentic flight boarding pass with perforated coupon stub, gate/zone label grid, barcode accent, and flight typography.',
+    description: 'Airline boarding pass look with a tear-off stub, clear seat and gate details, and barcode accents.',
     icon: Plane,
     badge: 'POPULAR',
     accentColor: '#EA580C',
@@ -41,8 +40,8 @@ const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'minimal_mono',
     name: 'Minimal Mono',
-    subtitle: 'Architectural Gallery',
-    description: 'High-contrast monochrome layout with thin 1px grid rules, clean spacing, and crisp gallery typography.',
+    subtitle: 'Modern Gallery Style',
+    description: 'Clean black-and-white design with crisp divider lines, generous spacing, and gallery typography.',
     icon: Sparkles,
     badge: 'CLEAN',
     accentColor: '#18181B',
@@ -50,8 +49,8 @@ const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'luxe_dark',
     name: 'Luxe Dark Gala',
-    subtitle: 'Obsidian & Champagne Gold',
-    description: 'Deep obsidian black card framed in metallic champagne gold gradients, gold VIP crest, double foil borders, and elegant serif typography.',
+    subtitle: 'Black & Champagne Gold',
+    description: 'Deep black gala card framed in warm champagne gold with VIP crest accents and formal typography.',
     icon: Moon,
     badge: 'LUXURY VIP',
     accentColor: '#D4AF37',
@@ -59,8 +58,8 @@ const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'bold_poster',
     name: 'Bold Festival Poster',
-    subtitle: 'Acid Neo-Brutalist',
-    description: 'Electric indigo header band, 4px heavy black borders with offset drop shadows, neon yellow warning notice sticker, and industrial barcode stub.',
+    subtitle: 'High-Contrast Poster',
+    description: 'Vibrant indigo header, bold dark borders, bright yellow notice strip, and classic festival ticket stub.',
     icon: Flame,
     badge: 'HIGH ENERGY',
     accentColor: '#4F46E5',
@@ -68,10 +67,10 @@ const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'horizontal_pass',
     name: 'Horizon Panoramic Strip',
-    subtitle: 'Panoramic Ticket Stub',
-    description: 'Full-width event banner header on top with a sleek side-by-side horizontal ticket strip below and right-hand vertical QR stub.',
+    subtitle: 'Wide Ticket Stub',
+    description: 'Full-width event banner on top with a wide ticket strip below and a right-hand QR code stub.',
     icon: Maximize2,
-    badge: 'PANORAMIC STRIP',
+    badge: 'WIDE FORMAT',
     accentColor: '#06B6D4',
   },
 ]
@@ -98,29 +97,15 @@ export function EmailThemePicker({
     startTransition(async () => {
       const res = await updateEventEmailTheme(eventId, themeId)
       if (res.error) {
-        toast.error(`Failed to save theme: ${res.error}`)
+        toast.error(`Failed to save style: ${res.error}`)
       } else {
-        toast.success(`Ticket email theme updated to ${THEME_OPTIONS.find(t => t.id === themeId)?.name}`)
+        toast.success(`Email pass style updated to ${THEME_OPTIONS.find(t => t.id === themeId)?.name}`)
       }
     })
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h3 className="font-serif text-xl font-semibold tracking-tight text-foreground">
-            Ticket Email Theme
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1">
-            Choose the visual style for attendee ticket confirmation and reminder emails.
-          </p>
-        </div>
-        {!canEdit && (
-          <ReadOnlyPill mode="preview" label="PREVIEW ONLY" />
-        )}
-      </div>
-
       {/* Theme Options Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {THEME_OPTIONS.map((option) => {

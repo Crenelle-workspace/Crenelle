@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams } from 'next/navigation'
-import { Plus, Pencil, X, Users, Lock, Download, Loader2, Send } from 'lucide-react'
+import { Plus, Pencil, X, Users, Lock, Download, Loader2, Send, Search, CheckCircle2 } from 'lucide-react'
 import { addAttendee, updateAttendee, cancelAttendeeInvitation, addMultipleAttendees, updateAttendeeTicketTier, resendAttendeePass } from '@/app/actions/attendees'
 import { createClient } from '@/lib/supabase/client'
 import { fieldCls, labelCls } from '@/lib/form-styles'
@@ -24,10 +24,14 @@ type GuestWithInvitation = Attendee & {
   invitation: (Invitation & { ticket_tier?: TicketTier | null }) | null
 }
 
+type GuestFilter = 'all' | 'checked_in' | 'not_arrived' | 'registered' | 'manual'
+
 export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
   const { id: eventId } = useParams<{ id: string }>()
   const [guests, setGuests] = useState<GuestWithInvitation[]>([])
   const [tiers, setTiers] = useState<TicketTier[]>([])
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<GuestFilter>('all')
   const [addOpen, setAddOpen] = useState(false)
   const [editGuest, setEditGuest] = useState<GuestWithInvitation | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<GuestWithInvitation | null>(null)
@@ -75,6 +79,7 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       'Name',
       'Email',
       'Phone',
+      'Source',
       'Ticket Tier',
       'Ticket Price',
       'Status',
@@ -82,7 +87,7 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       'Seat Info',
       'Registered At',
       'Checked In At',
-      'Checked In By'
+      'Checked In By',
     ]
 
     const escapeCSV = (val: string | number | null | undefined): string => {
@@ -94,10 +99,11 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       return str
     }
 
-    const rows = guests.map(g => [
+    const rows = guests.map((g) => [
       escapeCSV(g.name),
       escapeCSV(g.email),
       escapeCSV(g.phone),
+      escapeCSV(g.source === 'public_registration' ? 'Public Registration' : 'Manual / Imported'),
       escapeCSV(g.invitation?.ticket_tier?.name ?? 'No Tier'),
       escapeCSV(
         g.invitation?.ticket_tier?.price
@@ -109,13 +115,10 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       escapeCSV(g.invitation?.seat_info),
       escapeCSV(g.created_at ? new Date(g.created_at).toISOString() : ''),
       escapeCSV(g.invitation?.checked_in_at ? new Date(g.invitation.checked_in_at).toISOString() : ''),
-      escapeCSV(g.invitation?.checked_in_by)
+      escapeCSV(g.invitation?.checked_in_by),
     ])
 
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(row => row.join(','))
-    ].join('\n')
+    const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n')
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
@@ -134,10 +137,12 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       .from('attendees')
       .select('*, invitations(*, ticket_tier:ticket_tiers(*))')
       .eq('event_id', eventId)
-      .in('source', ['imported', 'manual'])
+      .or('source.in.(imported,manual),registration_status.eq.accepted')
       .order('created_at', { ascending: true })
-    const rawList = (data ?? []) as unknown as (Attendee & { invitations?: (Invitation & { ticket_tier?: TicketTier | null })[] })[]
-    setGuests(rawList.map(g => ({ ...g, invitation: g.invitations?.[0] ?? null })))
+    const rawList = (data ?? []) as unknown as (Attendee & {
+      invitations?: (Invitation & { ticket_tier?: TicketTier | null })[]
+    })[]
+    setGuests(rawList.map((g) => ({ ...g, invitation: g.invitations?.[0] ?? null })))
   }, [eventId])
 
   const loadTiers = useCallback(async () => {
@@ -163,12 +168,14 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
     }
     init()
 
-    // Realtime subscriptions below drive updates; poll is a slow safety net (was 10s, 2 queries/tick).
-    const poll = setInterval(() => { loadGuests(); loadTiers() }, 60000)
+    const poll = setInterval(() => {
+      loadGuests()
+      loadTiers()
+    }, 60000)
 
     const channel = supabase
       .channel(`guests-${eventId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendees',   filter: `event_id=eq.${eventId}` }, () => loadGuests())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendees', filter: `event_id=eq.${eventId}` }, () => loadGuests())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'invitations', filter: `event_id=eq.${eventId}` }, () => loadGuests())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ticket_tiers', filter: `event_id=eq.${eventId}` }, () => loadTiers())
       .subscribe()
@@ -193,7 +200,7 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
         setAddOpen(false)
         await loadGuests()
       } else {
-        toast.success('Guest added')
+        toast.success('Guest added and QR pass sent')
         setAddOpen(false)
         await loadGuests()
       }
@@ -203,7 +210,6 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       setIsSaving(false)
     }
   }
-
 
   async function handleBulkAdd(emailsText: string, partySize: number) {
     setIsSaving(true)
@@ -217,7 +223,7 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
         if (result?.warning) {
           toast.warning(result.warning)
         } else {
-          toast.success(`Successfully imported ${result?.count} guest(s)`)
+          toast.success(`Added ${result?.count} guest(s) and queued QR passes`)
         }
         setAddOpen(false)
         await loadGuests()
@@ -288,7 +294,7 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       if (result?.error) {
         toast.error(result.error)
       } else {
-        toast.success('Ticket tier updated successfully')
+        toast.success('Ticket tier updated')
         await loadGuests()
       }
     } catch (e: unknown) {
@@ -299,22 +305,58 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
   }
 
   const totalSeats = guests.reduce((a, g) => a + (g.invitation?.party_size ?? 1), 0)
+  const hasPublicGuests = guests.some((g) => g.source === 'public_registration')
+  const checkedInCount = guests.filter((g) => g.invitation?.status === 'checked_in').length
+
+  const filteredGuests = guests.filter((g) => {
+    const isCheckedIn = g.invitation?.status === 'checked_in'
+    if (filter === 'checked_in' && !isCheckedIn) return false
+    if (filter === 'not_arrived' && isCheckedIn) return false
+    if (filter === 'registered' && g.source !== 'public_registration') return false
+    if (filter === 'manual' && g.source === 'public_registration') return false
+
+    if (search.trim()) {
+      const q = search.trim().toLowerCase()
+      const matches =
+        g.name.toLowerCase().includes(q) ||
+        (g.email && g.email.toLowerCase().includes(q)) ||
+        (g.phone && g.phone.toLowerCase().includes(q))
+      if (!matches) return false
+    }
+    return true
+  })
+
+  const filterOptions: Array<{ id: GuestFilter; label: string }> = [
+    { id: 'all', label: `All (${guests.length})` },
+    { id: 'checked_in', label: `Checked In (${checkedInCount})` },
+    { id: 'not_arrived', label: `Not Arrived (${guests.length - checkedInCount})` },
+    ...(hasPublicGuests
+      ? [
+          { id: 'registered' as const, label: 'Public Signups' },
+          { id: 'manual' as const, label: 'Added Manually' },
+        ]
+      : []),
+  ]
 
   return (
     <div>
       {/* Section header + Add button */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 border-b border-border/40 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 border-b border-border/40 pb-6">
         <SectionHeader
-          eyebrow="Guest List"
+          eyebrow="Confirmed Guests"
           title="Guest List"
-          subtitle={loading ? "Loading guests..." : `${guests.length} guest${guests.length !== 1 ? 's' : ''} · ${totalSeats} total seats`}
+          subtitle={
+            loading
+              ? 'Loading guests...'
+              : `${guests.length} confirmed guest${guests.length !== 1 ? 's' : ''} · ${totalSeats} total ${totalSeats === 1 ? 'spot' : 'spots'}`
+          }
         />
 
         <div className="flex items-center gap-3 shrink-0">
           <Button
             onClick={exportToCSV}
             variant="ghost"
-            className="gap-2 h-10 px-4 text-xs font-semibold text-foreground/70 hover:text-foreground border border-border/40 rounded-full"
+            className="gap-2 h-10 px-4 text-xs font-semibold text-foreground/70 hover:text-foreground border border-border/40 rounded-full cursor-pointer"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Export CSV
@@ -323,12 +365,12 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
           {canEdit ? (
             <Dialog open={addOpen} onOpenChange={setAddOpen}>
               <DialogTrigger asChild>
-                <Button variant="copper" className="gap-2 h-10 px-5 text-xs font-bold shrink-0 rounded-full">
+                <Button variant="copper" className="gap-2 h-10 px-5 text-xs font-bold shrink-0 rounded-full cursor-pointer">
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add Guest
                 </Button>
               </DialogTrigger>
-              <DialogContent className="bg-background border border-border/40 max-w-md">
+              <DialogContent className="bg-background border border-border/40 max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle className="font-sans text-2xl font-bold text-foreground">Add Guests</DialogTitle>
                 </DialogHeader>
@@ -352,12 +394,12 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
             </Dialog>
           ) : (
             <div className="flex items-center gap-2">
-              <ReadOnlyPill mode="view-only" label="GUEST LIST // VIEW-ONLY" />
+              <ReadOnlyPill mode="view-only" label="View Only" />
               <Button
                 disabled
                 variant="outline"
-                className="opacity-60 cursor-not-allowed gap-2 text-xs font-bold rounded-full select-none"
-                title="Guest management restricted to Co-Organizers and Owner"
+                className="opacity-60 cursor-not-allowed gap-2 text-xs font-bold rounded-full"
+                title="Only the event owner or co-organisers can add guests"
               >
                 <Lock className="h-3.5 w-3.5 text-copper" />
                 Add Guest (Restricted)
@@ -371,29 +413,71 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
         <SeatAllowanceCard eventId={eventId} variant="banner" refreshSignal={totalSeats} />
       )}
 
+      {/* Search & Filters */}
+      {!loading && guests.length > 0 && (
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5">
+          <div className="flex gap-1 border border-border/40 rounded-xl p-1 bg-card/40 overflow-x-auto max-w-full no-scrollbar shrink-0">
+            {filterOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFilter(opt.id)}
+                className={`font-sans text-xs px-3 py-1.5 rounded-lg transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
+                  filter === opt.id
+                    ? 'bg-foreground text-background font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, email, or phone..."
+              aria-label="Search guests"
+              className="w-full bg-background border border-border/40 text-foreground font-sans text-xs px-4 py-2 pl-9 pr-8 placeholder:text-muted-foreground focus:outline-none focus:border-copper rounded-xl transition-colors"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear guest search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Guest list */}
       {loading ? (
         <div className="border border-border/40 rounded-2xl overflow-hidden animate-pulse">
-          {/* Table header (Desktop) */}
-          <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_auto_auto_auto] bg-card border-b border-border/40 px-4 py-3 gap-4">
-            {['Name', 'Contact', 'Party', 'Seat', ''].map((h) => (
+          <div className="hidden sm:grid sm:grid-cols-[1.2fr_1fr_auto_auto_auto_auto] bg-card border-b border-border/40 px-4 py-3 gap-4">
+            {['Name', 'Contact', 'Status', 'Party', 'Seat', ''].map((h) => (
               <span key={h} className="font-sans text-xs font-semibold text-muted-foreground">{h}</span>
             ))}
           </div>
           {[1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="p-4 border-b border-border/10">
-              {/* Desktop Skeleton */}
-              <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_auto_auto_auto] items-center gap-4">
+              <div className="hidden sm:grid sm:grid-cols-[1.2fr_1fr_auto_auto_auto_auto] items-center gap-4">
                 <div className="flex flex-col gap-1.5">
                   <Skeleton className="h-4 w-32" />
                   <Skeleton className="h-3 w-16" />
                 </div>
                 <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-6 w-8 bg-foreground/5" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="h-6 w-12" />
                 <Skeleton className="h-4 w-12" />
                 <div className="h-8" />
               </div>
-              {/* Mobile Skeleton */}
               <div className="sm:hidden flex flex-col gap-2">
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-3 w-40" />
@@ -404,14 +488,18 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       ) : guests.length === 0 ? (
         <EmptyState
           icon={<Users className="h-10 w-10" />}
-          title="No Guests Yet"
-          subtitle={canEdit ? "Add guests to generate their QR entry cards" : "No guests have been added to this event yet. Only Co-Organizers and the Event Owner can invite guests."}
+          title="No Confirmed Guests Yet"
+          subtitle={
+            canEdit
+              ? 'Add guests manually or approve public registrations — everyone with an active QR pass appears here.'
+              : 'No confirmed guests yet for this event.'
+          }
           action={
             canEdit ? (
               <Button
                 variant="copper"
                 onClick={() => setAddOpen(true)}
-                className="gap-2 h-10 px-5 text-xs font-bold rounded-full"
+                className="gap-2 h-10 px-5 text-xs font-bold rounded-full cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Your First Guest
@@ -419,116 +507,49 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
             ) : null
           }
         />
+      ) : filteredGuests.length === 0 ? (
+        <div className="py-12 border border-dashed border-border/40 rounded-2xl text-center space-y-2">
+          <p className="font-sans text-sm font-semibold text-foreground">No matching guests</p>
+          <p className="font-sans text-xs text-muted-foreground">Try clearing your search or switching filter.</p>
+        </div>
       ) : (
         <div className="border border-border/40 rounded-2xl overflow-hidden">
           {/* Table header (Desktop) */}
-          <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_auto_auto_auto] bg-card border-b border-border/40 px-4 py-3 gap-4">
-            {['Name', 'Contact', 'Party', 'Seat', ''].map((h) => (
+          <div className="hidden sm:grid sm:grid-cols-[1.2fr_1fr_110px_84px_90px_104px] bg-card border-b border-border/40 px-4 py-3 gap-4">
+            {['Name', 'Contact', 'Status', 'Party', 'Seat', ''].map((h) => (
               <span key={h} className="font-sans text-xs font-semibold text-muted-foreground">{h}</span>
             ))}
           </div>
 
           {/* Rows */}
-          {guests.map((guest) => (
-            <div
-              key={guest.id}
-              className="border-b border-border/10 hover:bg-stone-500/5 transition-colors group"
-            >
-              {/* Desktop Row (sm:grid) */}
-              <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_auto_auto_auto] items-center px-4 py-4 gap-4">
-                <div className="flex flex-col truncate min-w-0 pr-2">
-                  <span className="font-sans text-sm text-foreground font-semibold truncate">{guest.name}</span>
-                  {canEdit ? (
-                    <select
-                      value={guest.invitation?.ticket_tier_id ?? ''}
-                      disabled={isSavingTier === guest.id}
-                      onChange={(e) => handleTierChange(guest.id, e.target.value || null)}
-                      className="self-start font-sans text-[10px] bg-copper/10 text-copper px-2 py-0.5 mt-1 font-semibold border border-copper/20 rounded-md outline-none cursor-pointer hover:bg-copper/20 max-w-full truncate"
-                    >
-                      <option value="">No Tier</option>
-                      {tiers.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    guest.invitation?.ticket_tier?.name && (
-                      <span className="inline-block self-start font-sans text-[10px] bg-copper/10 text-copper px-2 py-0.5 mt-1 rounded-full font-semibold truncate max-w-full">
-                        {guest.invitation.ticket_tier.name}
-                      </span>
-                    )
-                  )}
-                </div>
-                <div className="flex flex-col truncate">
-                  <span className="font-sans text-xs text-muted-foreground truncate">{guest.email || '—'}</span>
-                  {guest.phone && <span className="font-sans text-[10px] text-muted-foreground/70 truncate">{guest.phone}</span>}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-sans text-xs font-semibold text-copper" title="Party size">
-                    +{guest.invitation?.party_size ?? 1}
-                  </span>
-                </div>
-                <span className="font-sans text-xs text-muted-foreground truncate">
-                  {guest.invitation?.seat_info || '—'}
-                </span>
-                {/* Resend / Edit / Delete shown to owners & co-organisers */}
-                <div className="flex gap-1 justify-end">
-                  {canEdit && (
-                    <>
-                      {(guest.email || guest.phone) && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={resendingId === guest.id}
-                          className="h-8 w-8 text-copper/70 hover:text-copper hover:bg-copper/10 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0"
-                          onClick={() => handleResendPass(guest)}
-                          aria-label={`Resend pass to ${guest.name}`}
-                          title={`Resend QR entry pass to ${guest.email || guest.phone}`}
-                        >
-                          {resendingId === guest.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-copper" aria-hidden="true" />
-                          ) : (
-                            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-foreground/20 hover:text-foreground hover:bg-foreground/5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                        onClick={() => setEditGuest(guest)}
-                        aria-label={`Edit guest ${guest.name}`}
-                        title="Edit guest details"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-denied/40 hover:text-denied hover:bg-denied/5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                        onClick={() => setDeleteTarget(guest)}
-                        aria-label={`Remove guest ${guest.name}`}
-                        title="Cancel guest invitation"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
+          {filteredGuests.map((guest) => {
+            const isCheckedIn = guest.invitation?.status === 'checked_in'
+            const partySize = guest.invitation?.party_size ?? 1
+            const isPublicSignup = guest.source === 'public_registration'
 
-              {/* Mobile Card View (sm:hidden) */}
-              <div className="sm:hidden flex flex-col p-4 gap-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex flex-col min-w-0 pr-1">
-                    <span className="font-mono text-sm font-semibold text-foreground truncate">{guest.name}</span>
+            return (
+              <div
+                key={guest.id}
+                className="border-b border-border/10 hover:bg-stone-500/5 transition-colors group"
+              >
+                {/* Desktop Row (sm:grid) */}
+                <div className="hidden sm:grid sm:grid-cols-[1.2fr_1fr_110px_84px_90px_104px] items-center px-4 py-4 gap-4">
+                  <div className="flex flex-col truncate min-w-0 pr-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-sans text-sm text-foreground font-semibold truncate">{guest.name}</span>
+                      {isPublicSignup && (
+                        <span className="font-sans text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-500/10 text-muted-foreground border border-border/40 shrink-0">
+                          Registered
+                        </span>
+                      )}
+                    </div>
                     {canEdit ? (
                       <select
                         value={guest.invitation?.ticket_tier_id ?? ''}
                         disabled={isSavingTier === guest.id}
                         onChange={(e) => handleTierChange(guest.id, e.target.value || null)}
-                        className="self-start font-mono text-[9px] uppercase tracking-wider bg-foreground/10 text-foreground px-1.5 py-0.5 mt-1 font-semibold border border-foreground/15 rounded-none outline-none cursor-pointer hover:bg-foreground/20 max-w-full truncate"
+                        aria-label={`Ticket tier for ${guest.name}`}
+                        className="self-start font-sans text-[10px] bg-copper/10 text-copper px-2 py-0.5 mt-1 font-semibold border border-copper/20 rounded-md outline-none cursor-pointer hover:bg-copper/20 max-w-full truncate"
                       >
                         <option value="">No Tier</option>
                         {tiers.map((t) => (
@@ -539,65 +560,192 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
                       </select>
                     ) : (
                       guest.invitation?.ticket_tier?.name && (
-                        <span className="inline-block self-start font-mono text-[9px] uppercase tracking-wider bg-foreground/10 text-foreground px-1.5 py-0.5 mt-1 font-semibold truncate max-w-full">
+                        <span className="inline-block self-start font-sans text-[10px] bg-copper/10 text-copper px-2 py-0.5 mt-1 rounded-full font-semibold truncate max-w-full">
                           {guest.invitation.ticket_tier.name}
                         </span>
                       )
                     )}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-display text-base text-signal" title="Party size">
-                      +{guest.invitation?.party_size ?? 1}
+
+                  <div className="flex flex-col truncate">
+                    <span className="font-sans text-xs text-muted-foreground truncate">{guest.email || '—'}</span>
+                    {guest.phone && <span className="font-sans text-[10px] text-muted-foreground/70 truncate">{guest.phone}</span>}
+                  </div>
+
+                  <div>
+                    {isCheckedIn ? (
+                      <span className="inline-flex items-center gap-1 font-sans text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
+                        Checked In
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center font-sans text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-stone-500/10 text-muted-foreground border border-border/40">
+                        Pass Issued
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center shrink-0">
+                    <span className="font-sans text-xs font-semibold text-copper" title="Number of people admitted on this pass">
+                      {partySize} {partySize === 1 ? 'guest' : 'guests'}
                     </span>
+                  </div>
+
+                  <span className="font-sans text-xs text-muted-foreground truncate">
+                    {guest.invitation?.seat_info || '—'}
+                  </span>
+
+                  <div className="flex gap-1 justify-end">
                     {canEdit && (
-                      <div className="flex gap-1">
+                      <>
                         {(guest.email || guest.phone) && (
                           <Button
                             variant="ghost"
                             size="icon"
                             disabled={resendingId === guest.id}
-                            className="h-7 w-7 text-copper hover:bg-copper/10"
+                            className="h-8 w-8 text-copper/80 hover:text-copper hover:bg-copper/10 opacity-75 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0 cursor-pointer"
                             onClick={() => handleResendPass(guest)}
-                            title="Resend QR entry pass"
+                            aria-label={`Resend pass to ${guest.name}`}
+                            title={`Resend QR entry pass to ${guest.email || guest.phone}`}
                           >
                             {resendingId === guest.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-copper" />
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-copper" aria-hidden="true" />
                             ) : (
-                              <Send className="h-3.5 w-3.5" />
+                              <Send className="h-3.5 w-3.5" aria-hidden="true" />
                             )}
                           </Button>
                         )}
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-foreground/50 hover:text-foreground"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-foreground/5 opacity-75 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0 cursor-pointer"
                           onClick={() => setEditGuest(guest)}
+                          aria-label={`Edit guest ${guest.name}`}
+                          title="Edit guest details"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-denied/60 hover:text-denied"
+                          className="h-8 w-8 text-red-600/70 dark:text-red-400/70 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 opacity-75 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0 cursor-pointer"
                           onClick={() => setDeleteTarget(guest)}
+                          aria-label={`Remove guest ${guest.name}`}
+                          title="Cancel guest invitation"
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
-                      </div>
+                      </>
                     )}
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs font-mono text-foreground/60 pt-1 border-t border-foreground/5">
-                  <span className="truncate pr-2">{guest.phone || guest.email || '—'}</span>
-                  {guest.invitation?.seat_info && (
-                    <span className="text-[10px] text-foreground/45 shrink-0 bg-foreground/5 px-1.5 py-0.5">
-                      Seat: {guest.invitation.seat_info}
-                    </span>
-                  )}
+
+                {/* Mobile Card View (sm:hidden) */}
+                <div className="sm:hidden flex flex-col p-4 gap-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-col min-w-0 pr-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-sans text-sm font-bold text-foreground truncate">{guest.name}</span>
+                        {isPublicSignup && (
+                          <span className="font-sans text-[9px] font-semibold px-2 py-0.5 rounded-full bg-stone-500/10 text-muted-foreground border border-border/40 shrink-0">
+                            Registered
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        {isCheckedIn ? (
+                          <span className="inline-flex items-center gap-1 font-sans text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                            <CheckCircle2 className="h-2.5 w-2.5" />
+                            Checked In
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center font-sans text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-500/10 text-muted-foreground border border-border/40">
+                            Pass Issued
+                          </span>
+                        )}
+                        {canEdit ? (
+                          <select
+                            value={guest.invitation?.ticket_tier_id ?? ''}
+                            disabled={isSavingTier === guest.id}
+                            onChange={(e) => handleTierChange(guest.id, e.target.value || null)}
+                            aria-label={`Ticket tier for ${guest.name}`}
+                            className="font-sans text-[10px] bg-copper/10 text-copper px-2 py-0.5 font-semibold border border-copper/20 rounded-full outline-none cursor-pointer max-w-full truncate"
+                          >
+                            <option value="">No Tier</option>
+                            {tiers.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          guest.invitation?.ticket_tier?.name && (
+                            <span className="inline-block font-sans text-[10px] bg-copper/10 text-copper px-2 py-0.5 rounded-full font-semibold truncate max-w-full">
+                              {guest.invitation.ticket_tier.name}
+                            </span>
+                          )
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-sans text-xs font-bold text-copper" title="Party size">
+                        {partySize} {partySize === 1 ? 'guest' : 'guests'}
+                      </span>
+                      {canEdit && (
+                        <div className="flex gap-1">
+                          {(guest.email || guest.phone) && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={resendingId === guest.id}
+                              className="h-7 w-7 text-copper hover:bg-copper/10"
+                              onClick={() => handleResendPass(guest)}
+                              aria-label={`Resend pass to ${guest.name}`}
+                              title="Resend QR entry pass"
+                            >
+                              {resendingId === guest.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-copper" />
+                              ) : (
+                                <Send className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                            onClick={() => setEditGuest(guest)}
+                            aria-label={`Edit guest ${guest.name}`}
+                            title="Edit guest"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-red-600/80 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400"
+                            onClick={() => setDeleteTarget(guest)}
+                            aria-label={`Remove guest ${guest.name}`}
+                            title="Cancel invitation"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-sans text-muted-foreground pt-1 border-t border-border/20">
+                    <span className="truncate pr-2">{guest.email || guest.phone || '—'}</span>
+                    {guest.invitation?.seat_info && (
+                      <span className="text-[11px] text-muted-foreground shrink-0 bg-stone-500/10 px-2 py-0.5 rounded-full">
+                        {guest.invitation.seat_info}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -605,7 +753,7 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
       {canEdit && (
         <>
           <Dialog open={!!editGuest} onOpenChange={(o) => !o && setEditGuest(null)}>
-            <DialogContent className="bg-background border border-border/40 max-w-md">
+            <DialogContent className="bg-background border border-border/40 max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="font-sans text-2xl font-bold text-foreground">Edit Guest</DialogTitle>
               </DialogHeader>
@@ -644,7 +792,11 @@ export default function GuestsPageClient({ canEdit }: { canEdit: boolean }) {
               try {
                 const result = await cancelAttendeeInvitation(deleteTarget.id, eventId)
                 if (result?.error) toast.error(result.error)
-                else { toast.success('Invitation cancelled'); await loadGuests(); setDeleteTarget(null) }
+                else {
+                  toast.success('Invitation cancelled')
+                  await loadGuests()
+                  setDeleteTarget(null)
+                }
               } catch (e: unknown) {
                 toast.error(e instanceof Error ? e.message : 'An error occurred')
               } finally {
@@ -677,20 +829,33 @@ function GuestForm({
   onSubmit: (f: FormData) => void
   loading: boolean
   prefix: string
-  defaultValues?: { name: string; phone: string; email: string; party_size: number; seat_info: string; ticket_tier_id?: string | null }
+  defaultValues?: {
+    name: string
+    phone: string
+    email: string
+    party_size: number
+    seat_info: string
+    ticket_tier_id?: string | null
+  }
   tiers: TicketTier[]
 }) {
   return (
     <form action={onSubmit} className="flex flex-col gap-5 mt-2">
+      {prefix === 'add' && (
+        <p className="rounded-xl border border-copper/25 bg-copper/5 px-3.5 py-2.5 font-sans text-xs text-muted-foreground leading-relaxed">
+          Saving automatically generates a QR pass and emails it to guests with an email address.
+        </p>
+      )}
+
       <div className="flex flex-col gap-2">
         <label htmlFor={`${prefix}-g-name`} className={labelCls}>Full Name *</label>
         <input id={`${prefix}-g-name`} name="name" defaultValue={defaultValues?.name} placeholder="e.g. Ngozi Okafor" required className={fieldCls} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex flex-col gap-2">
           <label htmlFor={`${prefix}-g-phone`} className={labelCls}>Phone</label>
-          <input id={`${prefix}-g-phone`} name="phone" defaultValue={defaultValues?.phone} placeholder="+234..." className={fieldCls} />
+          <input id={`${prefix}-g-phone`} name="phone" type="tel" defaultValue={defaultValues?.phone} placeholder="+234..." className={fieldCls} />
         </div>
         <div className="flex flex-col gap-2">
           <label htmlFor={`${prefix}-g-email`} className={labelCls}>Email</label>
@@ -698,7 +863,7 @@ function GuestForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex flex-col gap-2">
           <label htmlFor={`${prefix}-g-party`} className={labelCls}>Admits (party size) *</label>
           <input id={`${prefix}-g-party`} name="party_size" type="number" min="1" max="20" defaultValue={defaultValues?.party_size ?? 1} required className={fieldCls} />
@@ -727,7 +892,7 @@ function GuestForm({
       </div>
 
       {prefix === 'edit' && (
-        <label className="flex items-center gap-2.5 cursor-pointer select-none pt-1">
+        <label className="flex items-center gap-2.5 cursor-pointer pt-1">
           <input
             type="checkbox"
             name="resend_pass"
@@ -744,7 +909,7 @@ function GuestForm({
       <Button
         type="submit"
         variant="copper"
-        className="w-full h-11 text-xs font-bold mt-2 rounded-full gap-2"
+        className="w-full h-11 text-xs font-bold mt-2 rounded-full gap-2 cursor-pointer"
         disabled={loading}
         aria-busy={loading}
       >
@@ -782,19 +947,23 @@ function BulkGuestForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5 mt-2">
+      <p className="rounded-xl border border-copper/25 bg-copper/5 px-3.5 py-2.5 font-sans text-xs text-muted-foreground leading-relaxed">
+        Saving automatically generates a QR pass and emails it to every guest listed below.
+      </p>
+
       <div className="flex flex-col gap-2">
         <label htmlFor="bulk-emails" className={labelCls}>Guest Emails *</label>
         <textarea
           id="bulk-emails"
           value={emailsText}
           onChange={(e) => setEmailsText(e.target.value)}
-          placeholder="ngozi@example.com&#10;olana@gatekeeper.dev, guest@crenelle.org"
+          placeholder={'ada@example.com\nchidi@example.com, ngozi@example.com'}
           required
           rows={6}
           className={`${fieldCls} py-3 resize-none font-sans text-xs h-36`}
         />
         <p className="font-sans text-[11px] text-muted-foreground leading-relaxed">
-          Separate multiple email addresses using newlines, commas, or semicolons.
+          Separate multiple email addresses using new lines, commas, or semicolons.
         </p>
       </div>
 
@@ -818,17 +987,17 @@ function BulkGuestForm({
       <Button
         type="submit"
         variant="copper"
-        className="w-full h-11 text-xs font-bold mt-2 rounded-full gap-2"
+        className="w-full h-11 text-xs font-bold mt-2 rounded-full gap-2 cursor-pointer"
         disabled={loading}
         aria-busy={loading}
       >
         {loading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Importing...
+            Adding guests...
           </>
         ) : (
-          'Save Guests'
+          'Add Guests & Send Passes'
         )}
       </Button>
     </form>

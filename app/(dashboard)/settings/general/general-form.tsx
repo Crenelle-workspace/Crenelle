@@ -1,7 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useTransition } from 'react'
-import { Loader2, Globe, Building2, Bell, Zap } from 'lucide-react'
+import { Loader2, Globe, Building2, Bell, Info } from 'lucide-react'
 import { toast } from 'sonner'
 import { fieldCls, labelCls, hintCls } from '@/lib/form-styles'
 import { saveOrganizerSettings } from '@/app/actions/general-settings'
@@ -9,20 +10,20 @@ import type { OrganizerSettings, DateFormat, ClockFormat } from '@/lib/types'
 
 // ── Timezone list ────────────────────────────────────────────────
 const TIMEZONES = [
-  { value: 'Africa/Lagos',       label: 'Lagos (WAT, UTC+1)' },
-  { value: 'Africa/Accra',       label: 'Accra (GMT, UTC+0)' },
-  { value: 'Africa/Nairobi',     label: 'Nairobi (EAT, UTC+3)' },
-  { value: 'Africa/Johannesburg',label: 'Johannesburg (SAST, UTC+2)' },
-  { value: 'Africa/Cairo',       label: 'Cairo (EET, UTC+2)' },
-  { value: 'Europe/London',      label: 'London (GMT/BST)' },
-  { value: 'Europe/Paris',       label: 'Paris (CET/CEST)' },
-  { value: 'America/New_York',   label: 'New York (EST/EDT)' },
-  { value: 'America/Chicago',    label: 'Chicago (CST/CDT)' },
-  { value: 'America/Los_Angeles',label: 'Los Angeles (PST/PDT)' },
-  { value: 'Asia/Dubai',         label: 'Dubai (GST, UTC+4)' },
-  { value: 'Asia/Kolkata',       label: 'Mumbai / Delhi (IST, UTC+5:30)' },
-  { value: 'Asia/Singapore',     label: 'Singapore (SGT, UTC+8)' },
-  { value: 'UTC',                label: 'UTC (Coordinated Universal Time)' },
+  { value: 'Africa/Lagos',        label: 'Lagos (WAT, UTC+1)' },
+  { value: 'Africa/Accra',        label: 'Accra (GMT, UTC+0)' },
+  { value: 'Africa/Nairobi',      label: 'Nairobi (EAT, UTC+3)' },
+  { value: 'Africa/Johannesburg', label: 'Johannesburg (SAST, UTC+2)' },
+  { value: 'Africa/Cairo',        label: 'Cairo (EET, UTC+2)' },
+  { value: 'Europe/London',       label: 'London (GMT/BST)' },
+  { value: 'Europe/Paris',        label: 'Paris (CET/CEST)' },
+  { value: 'America/New_York',    label: 'New York (EST/EDT)' },
+  { value: 'America/Chicago',     label: 'Chicago (CST/CDT)' },
+  { value: 'America/Los_Angeles', label: 'Los Angeles (PST/PDT)' },
+  { value: 'Asia/Dubai',          label: 'Dubai (GST, UTC+4)' },
+  { value: 'Asia/Kolkata',        label: 'Mumbai / Delhi (IST, UTC+5:30)' },
+  { value: 'Asia/Singapore',      label: 'Singapore (SGT, UTC+8)' },
+  { value: 'UTC',                 label: 'UTC (Coordinated Universal Time)' },
 ]
 
 // ── Currency list ────────────────────────────────────────────────
@@ -51,7 +52,7 @@ function ToggleGroup<T extends string>({
   options: { value: T; label: string }[]
 }) {
   return (
-    <div className="flex flex-wrap gap-px border border-border bg-border">
+    <div className="flex flex-wrap gap-px border border-border bg-border rounded-xl overflow-hidden">
       {options.map((opt) => (
         <button
           key={opt.value}
@@ -60,9 +61,9 @@ function ToggleGroup<T extends string>({
           aria-checked={value === opt.value}
           onClick={() => onChange(opt.value)}
           className={[
-            'font-mono text-[10px] uppercase tracking-[0.15em] px-4 py-2.5 transition-colors select-none',
+            'font-sans text-xs font-medium px-4 py-2.5 transition-colors cursor-pointer',
             value === opt.value
-              ? 'bg-copper text-background'
+              ? 'bg-copper text-white font-semibold'
               : 'bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
           ].join(' ')}
         >
@@ -107,10 +108,10 @@ export function GeneralSettingsForm({ settings }: Props) {
     <form onSubmit={handleSubmit} className="space-y-8 animate-fade-up">
 
       {/* ── 1. Organisation & Branding ── */}
-      <section className="border border-border bg-card">
+      <section className="border border-border bg-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-3">
           <Building2 className="size-4 text-copper" aria-hidden="true" />
-          <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-foreground">
+          <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
             Organisation &amp; Branding
           </h2>
         </div>
@@ -130,27 +131,18 @@ export function GeneralSettingsForm({ settings }: Props) {
               className={fieldCls}
             />
             <p className={hintCls}>
-              Used as the master brand across all events, emails, and reports.
-            </p>
-          </div>
-
-          <div className="p-4 border border-border/40 bg-muted/30 flex items-start gap-3">
-            <Zap className="size-3.5 text-muted-foreground/50 mt-0.5 shrink-0" />
-            <p className="font-mono text-[10px] text-muted-foreground/60 uppercase tracking-wide leading-relaxed">
-              Custom domain support (e.g.&nbsp;
-              <span className="text-muted-foreground">tickets.yourdomain.com</span>)
-              is planned for a future release.
+              Your business or brand name shown on guest emails, reports, and new events.
             </p>
           </div>
         </div>
       </section>
 
-      {/* ── 2. Localisation & Regional Defaults ── */}
-      <section className="border border-border bg-card">
+      {/* ── 2. Date, Time & Currency Defaults ── */}
+      <section className="border border-border bg-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-3">
           <Globe className="size-4 text-copper" aria-hidden="true" />
-          <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-foreground">
-            Localisation &amp; Regional Defaults
+          <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
+            Regional &amp; Display Defaults
           </h2>
         </div>
         <div className="px-6 py-6 space-y-6">
@@ -172,14 +164,14 @@ export function GeneralSettingsForm({ settings }: Props) {
               ))}
             </select>
             <p className={hintCls}>
-              Applied to ticket sale start/end times and scheduled email sends.
+              Pre-selected when you create new events and used for reminder emails.
             </p>
           </div>
 
           {/* Currency */}
           <div className="flex flex-col gap-2">
             <label htmlFor="default-currency" className={labelCls}>
-              Default currency
+              Default display currency
             </label>
             <select
               id="default-currency"
@@ -193,7 +185,7 @@ export function GeneralSettingsForm({ settings }: Props) {
               ))}
             </select>
             <p className={hintCls}>
-              Pre-filled when creating paid ticket tiers. Can be overridden per event.
+              Pre-selected for new events. Note: Paid ticket payouts via Paystack always settle in Nigerian Naira (NGN).
             </p>
           </div>
 
@@ -211,7 +203,7 @@ export function GeneralSettingsForm({ settings }: Props) {
               ]}
             />
             <p className={hintCls}>
-              Controls how event dates are rendered on tickets and guest-facing pages.
+              Controls how dates are displayed on tickets and event pages.
             </p>
           </div>
 
@@ -223,8 +215,8 @@ export function GeneralSettingsForm({ settings }: Props) {
               value={clockFormat}
               onChange={setClockFormat}
               options={[
-                { value: '12h', label: '12-hour  (9:00 AM)' },
-                { value: '24h', label: '24-hour  (21:00)' },
+                { value: '12h', label: '12-hour (9:00 AM)' },
+                { value: '24h', label: '24-hour (21:00)' },
               ]}
             />
           </div>
@@ -232,12 +224,12 @@ export function GeneralSettingsForm({ settings }: Props) {
         </div>
       </section>
 
-      {/* ── 3. Global Notification Preferences ── */}
-      <section className="border border-border bg-card">
+      {/* ── 3. Email Footer ── */}
+      <section className="border border-border bg-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-3">
           <Bell className="size-4 text-copper" aria-hidden="true" />
-          <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-foreground">
-            Global Notification Preferences
+          <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
+            Guest Email Footer
           </h2>
         </div>
         <div className="px-6 py-6 space-y-6">
@@ -245,7 +237,7 @@ export function GeneralSettingsForm({ settings }: Props) {
           {/* Email footer */}
           <div className="flex flex-col gap-2">
             <label htmlFor="email-footer" className={labelCls}>
-              Global email footer
+              Default email footer text
             </label>
             <textarea
               id="email-footer"
@@ -257,18 +249,18 @@ export function GeneralSettingsForm({ settings }: Props) {
               placeholder="e.g. Acme Events Ltd · 12 Marina Street, Lagos · events@acme.com"
               className={[fieldCls, 'resize-y min-h-24'].join(' ')}
             />
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between gap-4">
               <p className={hintCls}>
-                Plain text appended to the bottom of every invitation and reminder email sent to guests.
-                <br />
-                <span className="text-copper/80">
-                  This is different from sender profiles — it controls the email body, not the From: header.
-                </span>
+                Added to the bottom of invitation and reminder emails across your events. To choose the sender name and reply email, visit{' '}
+                <Link href="/settings/sender-profiles" className="text-copper font-semibold hover:underline">
+                  Email Senders
+                </Link>
+                .
               </p>
               <span
                 className={[
-                  'font-mono text-[10px] shrink-0 ml-4',
-                  emailFooter.length > 450 ? 'text-copper' : 'text-muted-foreground/50',
+                  'font-mono text-[10px] shrink-0',
+                  emailFooter.length > 450 ? 'text-copper' : 'text-muted-foreground/60',
                 ].join(' ')}
               >
                 {emailFooter.length}/500
@@ -276,58 +268,22 @@ export function GeneralSettingsForm({ settings }: Props) {
             </div>
           </div>
 
-          {/* Organizer digests — deferred */}
-          <div className="p-4 border border-border/40 bg-muted/30 flex items-start gap-3">
-            <Zap className="size-3.5 text-muted-foreground/50 mt-0.5 shrink-0" />
-            <p className="font-mono text-[10px] text-muted-foreground/60 uppercase tracking-wide leading-relaxed">
-              Organizer digest emails (daily / weekly summaries) are planned for a future release.
-            </p>
-          </div>
-
-        </div>
-      </section>
-
-      {/* ── 4. Integrations & Webhooks — coming soon ── */}
-      <section className="border border-border/40 bg-card opacity-60">
-        <div className="px-6 py-4 border-b border-border/40 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Zap className="size-4 text-muted-foreground/50" aria-hidden="true" />
-            <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-muted-foreground/70">
-              Integrations &amp; Webhooks
-            </h2>
-          </div>
-          <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] border border-border/40 text-muted-foreground/40 px-2 py-0.5">
-            Coming Soon
-          </span>
-        </div>
-        <div className="px-6 py-6 space-y-4 pointer-events-none select-none">
-          {[
-            { title: 'API Access Keys', desc: 'Create and revoke tokens for external scanner scripts and integrations.' },
-            { title: 'Webhooks', desc: 'Post to your own URL on events like registration.created or ticket.scanned.' },
-          ].map((item) => (
-            <div key={item.title} className="flex items-start gap-3 opacity-50">
-              <div className="w-1 h-4 bg-border shrink-0 mt-0.5" />
-              <div>
-                <p className="font-sans text-xs font-semibold text-foreground/60">{item.title}</p>
-                <p className="font-sans text-[11px] text-muted-foreground/50 mt-0.5">{item.desc}</p>
-              </div>
-            </div>
-          ))}
         </div>
       </section>
 
       {/* ── Save button ── */}
-      <div className="flex items-center gap-4 pt-2">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-2">
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center gap-2 bg-foreground text-background font-sans text-xs font-semibold uppercase tracking-[0.14em] px-8 py-3.5 hover:opacity-80 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 bg-copper hover:bg-copper-dark text-white font-sans text-xs font-bold px-8 py-3.5 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           {isPending && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
           Save settings
         </button>
-        <p className="font-mono text-[10px] text-muted-foreground/50 uppercase tracking-wide">
-          Changes apply to new events only.
+        <p className="font-sans text-xs text-muted-foreground flex items-start gap-1.5">
+          <Info className="h-3.5 w-3.5 text-copper shrink-0 mt-0.5" aria-hidden="true" />
+          <span>Branding and email footer update right away; timezone and currency defaults pre-fill new events.</span>
         </p>
       </div>
 

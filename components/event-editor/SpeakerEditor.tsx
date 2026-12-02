@@ -51,13 +51,13 @@ export function SpeakerEditor({ speakers, onChange }: SpeakerEditorProps) {
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 rounded-xl border border-border/50 bg-card/40 p-4">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Featured Speakers & Hosts
+          <h3 className="text-sm font-semibold text-foreground">
+            Featured Speakers &amp; Hosts
           </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-muted-foreground">
             Showcase keynotes, panelists, and hosts on the event page.
           </p>
         </div>
@@ -66,7 +66,7 @@ export function SpeakerEditor({ speakers, onChange }: SpeakerEditorProps) {
           variant="outline"
           size="sm"
           onClick={handleAdd}
-          className="h-8 gap-1.5 text-xs"
+          className="h-8 gap-1.5 text-xs shrink-0"
         >
           <Plus className="h-3.5 w-3.5" />
           Add Speaker
@@ -74,7 +74,7 @@ export function SpeakerEditor({ speakers, onChange }: SpeakerEditorProps) {
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-200 py-6 text-center text-xs text-zinc-400 dark:border-zinc-800">
+        <div className="rounded-lg border border-dashed border-border/50 py-6 text-center text-xs text-muted-foreground">
           No speakers added yet. Click &quot;Add Speaker&quot; to showcase your lineup.
         </div>
       ) : (
@@ -82,16 +82,17 @@ export function SpeakerEditor({ speakers, onChange }: SpeakerEditorProps) {
           {items.map((item, index) => (
             <div
               key={item.id || index}
-              className="relative flex flex-col gap-3 rounded-lg border border-zinc-200 bg-zinc-50/50 p-3.5 dark:border-zinc-800 dark:bg-zinc-800/40"
+              className="relative flex flex-col gap-3 rounded-lg border border-border/50 bg-background/60 p-3.5"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono font-medium text-zinc-400">
+                <span className="text-xs font-mono font-medium text-muted-foreground">
                   Speaker #{index + 1}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleRemove(item.id)}
-                  className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                  aria-label={`Remove speaker ${index + 1}`}
+                  className="rounded p-1 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

@@ -8,7 +8,7 @@ interface EventCardProps {
   time: string
   guestCount: number
   capacity?: number | null
-  status: "OPEN" | "CLOSED" | "LIVE" | "PUBLISHED" | "DRAFT"
+  status: "OPEN" | "CLOSED" | "ENDED" | "LIVE" | "PUBLISHED" | "DRAFT"
   eventType?: "closed" | "open"
   onStatusClick?: (e: React.MouseEvent) => void
   className?: string
@@ -36,7 +36,8 @@ export function EventCard({
     PUBLISHED: { cls: "status-published", label: "Published" },
     DRAFT:     { cls: "status-draft",     label: "Draft" },
     OPEN:      { cls: "status-open",      label: "Open" },
-    CLOSED:    { cls: "status-ended",     label: "Closed" },
+    CLOSED:    { cls: "status-ended",     label: "Ended" },
+    ENDED:     { cls: "status-ended",     label: "Ended" },
   }
 
   const { cls, label } = statusConfig[status] ?? statusConfig.DRAFT

@@ -310,6 +310,61 @@ describe('submitRegistration', () => {
     })
   })
 
+  it('allows joining the waitlist without ticket_tier_id when a paid event is at max_registrations capacity', async () => {
+    let insertedPayload: Record<string, unknown> | null = null
+    const mockEvent = { id: 'event-1', event_type: 'open', status: 'published', max_registrations: 10 }
+    mockCreateAdminClient.mockReturnValue({
+      from: vi.fn((table: string) => {
+        if (table === 'events') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: mockEvent, error: null }),
+          }
+        }
+        if (table === 'email_unsubscribes') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            ilike: vi.fn().mockReturnThis(),
+            not: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }
+        }
+        if (table === 'ticket_tiers') {
+          const paidTier = { id: 'tier-paid', price: 500000, is_public: true, deleted_at: null }
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: paidTier, error: null }),
+            then: (resolve: (v: unknown) => unknown) => resolve({ data: [paidTier], error: null }),
+          }
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          not: vi.fn().mockResolvedValue({ count: 10, error: null }),
+          insert: vi.fn((payload: Record<string, unknown>) => {
+            insertedPayload = payload
+            return {
+              select: vi.fn().mockReturnValue({
+                single: vi.fn().mockResolvedValue({ data: { id: 'att-waitlist' }, error: null }),
+              }),
+            }
+          }),
+        }
+      }),
+    })
+
+    const fd = makeFormData({ email: uniqueEmail(), full_name: 'Waitlist Guest' })
+    const result = await submitRegistration('event-1', fd)
+    expect(result).toMatchObject({ success: true, waitlisted: true, waitlistReason: 'registration_cap' })
+    expect(insertedPayload).toMatchObject({
+      registration_status: 'waitlist',
+      waitlist_reason: 'registration_cap',
+      ticket_tier_id: null,
+    })
+  })
+
   it('allows registration without a tier when the event only has free tiers', async () => {
     mockCreateAdminClient.mockReturnValue(
       mockClientWithTier({ id: 'tier-free', price: 0, is_public: true, deleted_at: null }),

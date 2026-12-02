@@ -12,6 +12,7 @@ import {
   Check,
   X,
 } from 'lucide-react'
+import { renderFormattedContent } from '@/components/event-showcase/EventDescription'
 
 interface DescriptionEditorProps {
   /** The textarea's form field name — defaults to "description" */
@@ -76,6 +77,9 @@ export function DescriptionEditor({
   // Stash selection indices so we can apply the link after the popover closes
   const savedSelectionRef = useRef<{ start: number; end: number; text: string } | null>(null)
 
+  const [content, setContent] = useState(defaultValue)
+  const [mode, setMode] = useState<'write' | 'preview'>('write')
+
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkLabel, setLinkLabel] = useState('')
   const [linkUrl, setLinkUrl] = useState('https://')
@@ -84,7 +88,6 @@ export function DescriptionEditor({
   const closeLinkPopover = useCallback(() => {
     setLinkOpen(false)
     setUrlError('')
-    // Restore focus to textarea
     requestAnimationFrame(() => textareaRef.current?.focus())
   }, [])
 
@@ -119,7 +122,7 @@ export function DescriptionEditor({
     if (!ta) return
     const start = ta.selectionStart
     const end = ta.selectionEnd
-    const selected = ta.value.slice(start, end)
+    const selected = content.slice(start, end)
     savedSelectionRef.current = { start, end, text: selected }
     setLinkLabel(selected)
     setLinkUrl('https://')
@@ -132,7 +135,6 @@ export function DescriptionEditor({
     const ta = textareaRef.current
     if (!ta || !saved) return
 
-    // Validate URL
     let url = linkUrl.trim()
     if (!url || url === 'https://') {
       setUrlError('Please enter a valid URL.')
@@ -146,20 +148,8 @@ export function DescriptionEditor({
     const label = linkLabel.trim() || url
     const mdLink = `[${label}](${url})`
 
-    const val = ta.value
-    const newVal = val.slice(0, saved.start) + mdLink + val.slice(saved.end)
-
-    // Update uncontrolled textarea
-    ta.value = newVal
-
-    // Fire React synthetic event so any controlled wrappers stay in sync
-    const nativeSetter = Object.getOwnPropertyDescriptor(
-      window.HTMLTextAreaElement.prototype,
-      'value',
-    )?.set
-    nativeSetter?.call(ta, newVal)
-    ta.dispatchEvent(new Event('input', { bubbles: true }))
-
+    const newVal = content.slice(0, saved.start) + mdLink + content.slice(saved.end)
+    setContent(newVal)
     closeLinkPopover()
 
     requestAnimationFrame(() => {
@@ -204,13 +194,7 @@ export function DescriptionEditor({
       newStart = newEnd = start + action.text.length
     }
 
-    const nativeSetter = Object.getOwnPropertyDescriptor(
-      window.HTMLTextAreaElement.prototype,
-      'value',
-    )?.set
-    nativeSetter?.call(ta, newVal)
-    ta.dispatchEvent(new Event('input', { bubbles: true }))
-    ta.value = newVal
+    setContent(newVal)
 
     requestAnimationFrame(() => {
       ta.focus()
@@ -227,8 +211,9 @@ export function DescriptionEditor({
             key={btn.title}
             type="button"
             title={btn.title}
+            disabled={mode === 'preview'}
             onClick={() => applySimpleAction(btn.action)}
-            className="inline-flex items-center gap-1 rounded px-2 py-1 text-muted-foreground transition-colors hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 select-none"
+            className="inline-flex items-center gap-1 rounded px-2 py-1 text-muted-foreground transition-colors hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
             aria-label={btn.title}
           >
             {btn.icon}
@@ -240,10 +225,11 @@ export function DescriptionEditor({
           <button
             type="button"
             title="Add link"
+            disabled={mode === 'preview'}
             onClick={openLinkPopover}
             aria-label="Add link"
             aria-expanded={linkOpen}
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 transition-colors select-none ${
+            className={`inline-flex items-center gap-1 rounded px-2 py-1 transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer ${
               linkOpen
                 ? 'bg-copper/10 text-copper'
                 : 'text-muted-foreground hover:bg-foreground/8 hover:text-foreground'
@@ -303,7 +289,7 @@ export function DescriptionEditor({
                   }`}
                 />
                 {urlError && (
-                  <p className="text-[11px] text-red-500">{urlError}</p>
+                  <p className="text-[11px] text-red-600 dark:text-red-400">{urlError}</p>
                 )}
               </div>
 
@@ -312,7 +298,7 @@ export function DescriptionEditor({
                 <button
                   type="button"
                   onClick={commitLink}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-copper py-2 font-mono text-[11px] font-semibold uppercase tracking-widest text-white transition-opacity hover:opacity-85"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-copper py-2 font-mono text-[11px] font-semibold uppercase tracking-widest text-white transition-opacity hover:opacity-85 cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5" />
                   Insert
@@ -320,7 +306,7 @@ export function DescriptionEditor({
                 <button
                   type="button"
                   onClick={closeLinkPopover}
-                  className="flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
+                  className="flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -329,22 +315,59 @@ export function DescriptionEditor({
           )}
         </div>
 
-        <div className="ml-auto font-mono text-[9px] uppercase tracking-widest text-foreground/30 pr-1 select-none hidden sm:block">
-          Markdown
+        {/* Write / Preview mode toggle */}
+        <div className="ml-auto flex items-center gap-0.5 rounded-lg border border-border/50 bg-background/60 p-0.5">
+          <button
+            type="button"
+            onClick={() => setMode('write')}
+            className={`px-2.5 py-1 rounded-md font-sans text-[11px] font-semibold transition-colors cursor-pointer ${
+              mode === 'write'
+                ? 'bg-foreground text-background'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Write
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('preview')}
+            className={`px-2.5 py-1 rounded-md font-sans text-[11px] font-semibold transition-colors cursor-pointer ${
+              mode === 'preview'
+                ? 'bg-foreground text-background'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Preview
+          </button>
         </div>
       </div>
 
-      {/* ── Textarea ── */}
+      {/* ── Textarea (kept mounted when previewing so FormData always submits value) ── */}
       <textarea
         ref={textareaRef}
         id="ev-desc"
         name={name}
-        defaultValue={defaultValue}
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
         rows={7}
         placeholder={placeholder}
-        className="w-full resize-none bg-transparent px-4 py-3.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/40 focus:outline-none rounded-b-xl"
+        className={
+          mode === 'preview'
+            ? 'hidden'
+            : 'w-full resize-none bg-transparent px-4 py-3.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/40 focus:outline-none rounded-b-xl'
+        }
         spellCheck
       />
+
+      {mode === 'preview' && (
+        <div className="min-h-40 px-4 py-3.5 rounded-b-xl bg-background/40">
+          {content.trim() ? (
+            renderFormattedContent(content)
+          ) : (
+            <p className="text-sm text-muted-foreground italic">Nothing written yet.</p>
+          )}
+        </div>
+      )}
     </div>
   )
 }
