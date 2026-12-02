@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { signupSchema, loginSchema } from "@/lib/validations/auth";
+import { signupSchema, loginSchema, formatAuthError } from "@/lib/validations/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordTermsAcceptance } from "@/lib/consent";
 import { checkRateLimitAsync } from "@/lib/rate-limit";
@@ -21,7 +22,7 @@ export async function login(formData: FormData) {
   const result = loginSchema.safeParse(data);
 
   if (!result.success) {
-    const error = result.error.issues[0]?.message || "VALIDATION_FAILED";
+    const error = formatAuthError(result.error.issues[0]?.message || "VALIDATION_FAILED");
     return { error };
   }
 
@@ -43,6 +44,7 @@ export async function login(formData: FormData) {
     if (error.message?.toLowerCase().includes("email not confirmed")) {
       return {
         error: "Please check your inbox and confirm your email before signing in.",
+        unconfirmedEmail: result.data.email,
       };
     }
     // Generic message: never reveal whether it was the email or the password
@@ -62,13 +64,11 @@ export async function signup(formData: FormData) {
   const result = signupSchema.safeParse(data);
 
   if (!result.success) {
-    const error = result.error.issues[0]?.message || "VALIDATION_FAILED";
+    const error = formatAuthError(result.error.issues[0]?.message || "VALIDATION_FAILED");
     return { error };
   }
 
-  // Consent is enforced here as well as in the UI. The disabled button is an
-  // affordance; anyone can POST to a server action directly, and an account
-  // created without accepted terms is one we cannot show agreement for.
+  // Consent is enforced here as well as in the UI.
   if (formData.get("terms") !== "on") {
     return {
       error:
@@ -89,17 +89,10 @@ export async function signup(formData: FormData) {
     email: result.data.email,
     password: result.data.password,
     options: {
-      // Ensure the magic-link in the confirmation email points to our
-      // /auth/callback route (which exchanges the code for a session) rather
-      // than the Supabase-hosted default callback.
       emailRedirectTo: `${APP_ORIGIN}/auth/callback`,
     },
   });
 
-  // Generic message on failure: Supabase returns a distinct "User already
-  // registered" error that would let an attacker enumerate which emails have
-  // accounts. The neutral guidance below is shown for ANY signup failure, so
-  // it confirms nothing about a specific address.
   if (error) {
     return {
       error:
@@ -107,23 +100,11 @@ export async function signup(formData: FormData) {
     };
   }
 
-  // When Supabase email confirmation is enabled, signUp() returns session: null
-  // because the user must verify their address before a session is issued.
-  // IMPORTANT: do NOT call recordTermsAcceptance() here.
-  // The user row in auth.users may not yet be fully committed when email
-  // confirmation is required, which causes a FK constraint violation on
-  // terms_acceptances.user_id. Instead, recordTermsAcceptance() is deferred
-  // to /auth/callback (below) — at that point the user has confirmed, the row
-  // definitely exists, and we have a valid session to work with.
-  // The email param lets the check-email page personalise its message without
-  // storing anything server-side.
   if (!signUpData?.session) {
     const email = encodeURIComponent(result.data.email);
     redirect(`/signup/check-email?email=${email}`);
   }
 
-  // Email confirmation is OFF — user is already logged in and auth.users row
-  // is guaranteed to exist. Record consent now.
   if (signUpData?.user?.id) {
     const consentResult = await recordTermsAcceptance(signUpData.user.id);
     if (!consentResult.success) {
@@ -160,7 +141,6 @@ export async function deleteAccountAction() {
     return { error: error.message };
   }
 
-  // Clear session on client/cookies
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
   redirect("/login");
@@ -175,8 +155,7 @@ export async function sendPasswordResetEmailAction() {
   }
 
   // Build the reset link from the trusted, server-configured app URL — NEVER
-  // from the request Host header, which an attacker can spoof to point the
-  // password-reset link at a domain they control (host-header poisoning).
+  // from the request Host header, which an attacker can spoof.
   const origin = process.env.NEXT_PUBLIC_APP_URL ?? "https://crenelle.org";
 
   const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
@@ -190,13 +169,32 @@ export async function sendPasswordResetEmailAction() {
   return { success: true };
 }
 
-/**
- * Resends the email-confirmation link for an address that hasn't been verified.
- * This is the server action backing the "Resend" button on the check-email page.
- *
- * Supabase rate-limits its own resend endpoint, so we don't need to add an
- * extra layer here — any 429 from Supabase is surfaced as an error object.
- */
+export async function requestPasswordReset(formData: FormData) {
+  const rawEmail = String(formData.get("email") ?? "").trim();
+  const parsed = z.string().email().safeParse(rawEmail);
+  if (!parsed.success) {
+    return { error: "Please enter a valid email address." };
+  }
+
+  const email = parsed.data.toLowerCase();
+  const resetLimit = await checkRateLimitAsync({
+    key: `auth_pw_reset:${email}`,
+    limit: 3,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!resetLimit.allowed) {
+    return { error: "Too many reset requests. Please wait a few minutes and try again." };
+  }
+
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${APP_ORIGIN}/auth/callback?next=/reset-password`,
+  });
+
+  // Always return success to avoid leaking whether an email has an account.
+  return { success: true };
+}
+
 export async function resendConfirmationEmail(email: string) {
   const resendLimit = await checkRateLimitAsync({
     key: `auth_resend:${(email ?? "").trim().toLowerCase()}`,

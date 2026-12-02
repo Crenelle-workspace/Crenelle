@@ -18,6 +18,8 @@
   --color-copper:        #BF8430;
   --color-copper-light:  #D4A050;
   --color-copper-dim:    #8A5F22;
+  --color-copper-dark:   #8A5F22;
+  --color-copper-ink:    var(--copper-ink);
   --color-moss:          #10B981;
   --color-ember:         #EF4444;
 
@@ -87,6 +89,7 @@
   --muted-foreground:      #A39D93;
   --accent:                #BF8430;
   --accent-foreground:     #0C0B09;
+  --copper-ink:            #D4A050;
   --destructive:           #7A2E18;
   --border:                rgba(238,234,227,0.14);
   --input:                 #1F1C18;
@@ -120,6 +123,7 @@
   --muted-foreground:      #45413A;
   --accent:                #BF8430;
   --accent-foreground:     #0C0B09;
+  --copper-ink:            #925E18;
   --destructive:           #7A2E18;
   --border:                rgba(12,11,9,0.14);
   --input:                 #F2EFE9;
@@ -358,4 +362,13 @@
   header, nav, .print-hidden { display: none !important; }
   body { background: white !important; }
   @page { margin: 10mm; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-float,
+  .animate-blink,
+  .animate-fade-up {
+    animation: none !important;
+  }
 }

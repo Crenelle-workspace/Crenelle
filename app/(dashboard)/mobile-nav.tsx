@@ -31,7 +31,7 @@ export function MobileNav() {
     },
     {
       label: 'Settings',
-      href: '/settings/sender-profiles',
+      href: '/settings/general',
       icon: Settings,
     },
   ]

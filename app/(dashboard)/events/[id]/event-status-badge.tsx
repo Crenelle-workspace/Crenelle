@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { StatusChangeDialog } from '@/components/status-change-dialog'
-import { Lock } from 'lucide-react'
+import { Lock, ChevronDown } from 'lucide-react'
 
 const statusConfig: Record<string, { label: string; cls: string }> = {
   live:      { label: 'Live',      cls: 'status-live' },
@@ -42,13 +42,15 @@ export function EventStatusBadge({
           <button
             type="button"
             onClick={() => setStatusDialogOpen(true)}
-            className={`inline-flex items-center gap-2 self-start sm:self-end shrink-0 cursor-pointer hover:opacity-85 transition-opacity border border-transparent ${statusInfo.cls}`}
+            className={`inline-flex items-center gap-1.5 self-start sm:self-end shrink-0 cursor-pointer hover:opacity-85 transition-opacity border border-border/40 hover:border-copper/50 ${statusInfo.cls}`}
             aria-label={`Change Status. Current status: ${statusInfo.label}`}
+            title="Click to change event status"
           >
             {initialStatus === 'live' && (
               <span className="size-1.5 rounded-full bg-current animate-blink shrink-0" aria-hidden="true" />
             )}
-            {statusInfo.label}
+            <span>{statusInfo.label}</span>
+            <ChevronDown className="size-3.5 opacity-75 shrink-0" aria-hidden="true" />
           </button>
 
           {statusDialogOpen && (
@@ -85,10 +87,12 @@ export function EventStatusBadge({
         <button
           type="button"
           onClick={() => setStatusDialogOpen(true)}
-          className={`inline-block px-4 py-1 font-display text-lg uppercase cursor-pointer hover:opacity-85 transition-opacity border border-transparent ${statusColors[initialStatus] ?? ''}`}
+          className={`inline-flex items-center gap-2 px-4 py-1 font-display text-lg uppercase cursor-pointer hover:opacity-85 transition-opacity border border-border/40 hover:border-copper/50 ${statusColors[initialStatus] ?? ''}`}
           aria-label={`Change Status. Current status: ${initialStatus}`}
+          title="Click to change event status"
         >
-          {initialStatus}
+          <span>{initialStatus}</span>
+          <ChevronDown className="size-4 opacity-75" aria-hidden="true" />
         </button>
 
         {statusDialogOpen && (

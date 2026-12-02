@@ -4,28 +4,30 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { signup } from '@/app/actions/auth'
 import { Button } from '@/components/ui/button'
-import { Check } from 'lucide-react'
+import { Check, Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { signupSchema } from '@/lib/validations/auth'
+import { signupSchema, formatAuthError } from '@/lib/validations/auth'
 import { ZodError } from 'zod'
 import { createClient } from '@/lib/supabase/client'
 import { TermsModal } from '@/components/legal/terms-modal'
 
 export default function SignupPage() {
   const [error, setError] = useState<string | null>(null)
+  const [termsHighlight, setTermsHighlight] = useState(false)
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [password, setPassword] = useState('')
-  // Gates both signup paths. The server action re-checks this — a disabled
-  // button is a UX affordance, not an enforcement mechanism.
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  // Gates both signup paths. The server action re-checks this — UI check gives clear guidance.
   const [agreed, setAgreed] = useState(false)
 
   const requirements = [
-    { label: 'MIN_8_CHARACTERS', test: (pw: string) => pw.length >= 8 },
-    { label: 'UPPERCASE_LETTER', test: (pw: string) => /[A-Z]/.test(pw) },
-    { label: 'LOWERCASE_LETTER', test: (pw: string) => /[a-z]/.test(pw) },
-    { label: 'NUMERIC_DIGIT', test: (pw: string) => /[0-9]/.test(pw) },
-    { label: 'SPECIAL_CHARACTER', test: (pw: string) => /[^A-Za-z0-9]/.test(pw) },
+    { label: '8+ characters', test: (pw: string) => pw.length >= 8 },
+    { label: 'Uppercase letter', test: (pw: string) => /[A-Z]/.test(pw) },
+    { label: 'Lowercase letter', test: (pw: string) => /[a-z]/.test(pw) },
+    { label: 'Number', test: (pw: string) => /[0-9]/.test(pw) },
+    { label: 'Special character', test: (pw: string) => /[^A-Za-z0-9]/.test(pw) },
   ]
 
   useEffect(() => {
@@ -38,16 +40,23 @@ export default function SignupPage() {
 
   async function handleSubmit(formData: FormData) {
     if (googleLoading) return
-    setLoading(true)
     setError(null)
+    setTermsHighlight(false)
+
+    if (!agreed) {
+      setTermsHighlight(true)
+      setError('Please accept the Terms & Conditions and Privacy Policy to create your account.')
+      return
+    }
+
+    setLoading(true)
 
     try {
-      // Client-side validation
       const data = Object.fromEntries(formData.entries())
       signupSchema.parse(data)
     } catch (err) {
       if (err instanceof ZodError) {
-        setError(err.issues[0].message)
+        setError(formatAuthError(err.issues[0].message))
       } else {
         setError('An unexpected error occurred')
       }
@@ -65,7 +74,8 @@ export default function SignupPage() {
   async function handleGoogleLogin() {
     if (loading) return
     if (!agreed) {
-      setError('Please accept the Terms & Conditions and Privacy Policy to continue.')
+      setTermsHighlight(true)
+      setError('Please accept the Terms & Conditions and Privacy Policy before continuing with Google.')
       return
     }
     setGoogleLoading(true)
@@ -90,7 +100,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="w-full bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-8 sm:p-10 shadow-2xl relative select-none">
+    <div className="w-full bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-8 sm:p-10 shadow-2xl relative">
       {/* Header */}
       <div className="mb-8 text-left">
         <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-copper bg-copper/10 border border-copper/20 px-2.5 py-1 rounded-full inline-block mb-3">
@@ -109,7 +119,7 @@ export default function SignupPage() {
           <div
             role="alert"
             aria-live="assertive"
-            className="border-l-2 border-red-500 bg-red-500/10 px-4 py-3 rounded-r-xl font-sans text-xs text-red-400 leading-relaxed"
+            className="border-l-2 border-red-500 bg-red-500/10 px-4 py-3 rounded-r-xl font-sans text-xs text-red-600 dark:text-red-400 font-medium leading-relaxed"
           >
             {error}
           </div>
@@ -129,7 +139,7 @@ export default function SignupPage() {
             autoComplete="email"
             required
             placeholder="you@example.com"
-            className="w-full bg-stone-400/30 dark:bg-stone-900/50 border border-border/40 text-foreground font-sans text-sm px-4 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
+            className="w-full bg-background/80 dark:bg-stone-900/50 border border-border/50 text-foreground font-sans text-sm px-4 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
           />
         </div>
 
@@ -140,17 +150,27 @@ export default function SignupPage() {
           >
             Password
           </label>
-          <input
-            id="signup-password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Min. 8 characters"
-            className="w-full bg-stone-400/30 dark:bg-stone-900/50 border border-border/40 text-foreground font-sans text-sm px-4 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
-          />
+          <div className="relative">
+            <input
+              id="signup-password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="At least 8 characters"
+              className="w-full bg-background/80 dark:bg-stone-900/50 border border-border/50 text-foreground font-sans text-sm pl-4 pr-11 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
 
           {/* Password Requirements Checklist */}
           {password && (
@@ -161,19 +181,19 @@ export default function SignupPage() {
                   <div
                     key={req.label}
                     className={cn(
-                      "flex items-center gap-2 font-mono text-[9.5px] font-bold tracking-wider transition-colors",
-                      isMet ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground dark:text-stone-400"
+                      'flex items-center gap-2 font-sans text-xs font-medium transition-colors',
+                      isMet ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground dark:text-stone-400'
                     )}
                   >
                     <div className={cn(
-                      "size-3.5 rounded-full border flex items-center justify-center shrink-0 transition-colors",
+                      'size-3.5 rounded-full border flex items-center justify-center shrink-0 transition-colors',
                       isMet
-                        ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                        : "border-border/60 bg-stone-500/10 text-muted-foreground/60 dark:text-stone-500"
+                        ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : 'border-border/60 bg-stone-500/10 text-muted-foreground/60 dark:text-stone-500'
                     )}>
                       {isMet && <Check className="size-2.5" strokeWidth={3} />}
                     </div>
-                    {req.label.replace(/_/g, ' ')}
+                    {req.label}
                   </div>
                 )
               })}
@@ -188,19 +208,34 @@ export default function SignupPage() {
           >
             Confirm Password
           </label>
-          <input
-            id="signup-confirm"
-            name="confirm"
-            type="password"
-            autoComplete="new-password"
-            required
-            placeholder="••••••••"
-            className="w-full bg-stone-900/30 dark:bg-stone-900/50 border border-border/40 text-foreground font-sans text-sm px-4 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
-          />
+          <div className="relative">
+            <input
+              id="signup-confirm"
+              name="confirm"
+              type={showConfirm ? 'text' : 'password'}
+              autoComplete="new-password"
+              required
+              placeholder="Re-enter your password"
+              className="w-full bg-background/80 dark:bg-stone-900/50 border border-border/50 text-foreground font-sans text-sm pl-4 pr-11 py-2.5 placeholder:text-muted-foreground/50 focus:outline-none focus:border-copper focus:ring-2 focus:ring-copper/20 transition-all rounded-xl shadow-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirm((v) => !v)}
+              aria-label={showConfirm ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+            >
+              {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
         </div>
 
         {/* ── Terms consent ── */}
-        <div className="mt-1 flex items-start gap-3">
+        <div
+          className={cn(
+            'mt-1 flex items-start gap-3 rounded-xl p-2 -mx-2 transition-colors',
+            termsHighlight && !agreed ? 'bg-red-500/10 ring-1 ring-red-500/40' : ''
+          )}
+        >
           <input
             id="signup-terms"
             name="terms"
@@ -208,7 +243,10 @@ export default function SignupPage() {
             checked={agreed}
             onChange={(e) => {
               setAgreed(e.target.checked)
-              if (e.target.checked) setError(null)
+              if (e.target.checked) {
+                setTermsHighlight(false)
+                setError(null)
+              }
             }}
             className="peer sr-only"
           />
@@ -219,7 +257,9 @@ export default function SignupPage() {
               'peer-focus-visible:ring-2 peer-focus-visible:ring-copper/40',
               agreed
                 ? 'bg-copper border-copper text-white'
-                : 'border-border/60 hover:border-copper/50'
+                : termsHighlight
+                  ? 'border-red-500 ring-2 ring-red-500/30'
+                  : 'border-border/60 hover:border-copper/50'
             )}
             aria-hidden="true"
           >
@@ -233,6 +273,7 @@ export default function SignupPage() {
             <TermsModal
               onAccept={() => {
                 setAgreed(true)
+                setTermsHighlight(false)
                 setError(null)
               }}
               trigger={
@@ -263,7 +304,7 @@ export default function SignupPage() {
 
         <button
           type="submit"
-          disabled={loading || googleLoading || !agreed}
+          disabled={loading || googleLoading}
           className="mt-2 w-full bg-copper hover:bg-copper-dark text-white font-sans text-xs font-bold px-6 py-3.5 rounded-full transition-all duration-300 shadow-md shadow-copper/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           {loading ? 'Creating...' : 'Create Account →'}
@@ -280,7 +321,7 @@ export default function SignupPage() {
         type="button"
         variant="glass"
         onClick={handleGoogleLogin}
-        disabled={loading || googleLoading || !agreed}
+        disabled={loading || googleLoading}
         className="w-full h-11 font-sans text-xs font-bold tracking-tight flex items-center justify-center gap-3 rounded-full border border-border/40 hover:border-copper/40"
       >
         {googleLoading ? (
@@ -307,4 +348,3 @@ export default function SignupPage() {
     </div>
   )
 }
-

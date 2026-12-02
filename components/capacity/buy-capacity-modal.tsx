@@ -98,11 +98,11 @@ function BuyCapacityModalBody({
   return (
     <DialogContent className="bg-background border border-border/60 max-w-md rounded-3xl p-6 sm:p-7">
       <DialogHeader>
-        <p className="font-mono text-[10px] uppercase tracking-widest text-copper font-bold mb-1">
-          Self-Service Capacity Upgrade
+        <p className="font-sans text-xs font-semibold text-copper mb-1">
+          Add More Guest Spots
         </p>
         <DialogTitle className="font-sans text-2xl font-bold text-foreground">
-          Add Confirmed Guest Spaces
+          Increase Event Guest Limit
         </DialogTitle>
       </DialogHeader>
 
@@ -115,8 +115,8 @@ function BuyCapacityModalBody({
 
         {/* Quick-select presets */}
         <div className="space-y-2">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground block">
-            Select Capacity Pack ({formatKoboAsNGN(blockPriceKobo)} per {blockSize} seats)
+          <span className="font-sans text-xs font-medium text-muted-foreground block">
+            Choose a Guest Pack ({formatKoboAsNGN(blockPriceKobo)} per {blockSize} spots — for this event only)
           </span>
           <div className="grid grid-cols-2 gap-2.5">
             {PRESET_BLOCKS.map((preset) => {
@@ -134,7 +134,7 @@ function BuyCapacityModalBody({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-sans text-sm font-bold text-foreground">
-                      +{(preset * blockSize).toLocaleString('en-NG')} seats
+                      +{(preset * blockSize).toLocaleString('en-NG')} spots
                     </span>
                     <Users className="h-3.5 w-3.5 text-copper" />
                   </div>
@@ -154,10 +154,10 @@ function BuyCapacityModalBody({
               htmlFor="custom-capacity-blocks"
               className="font-sans text-xs font-semibold text-foreground block"
             >
-              Custom number of {blockSize}-seat blocks
+              Custom number of {blockSize}-spot packs
             </label>
-            <span className="font-mono text-[10px] text-muted-foreground">
-              1 to 500 blocks (up to 50,000 extra seats)
+            <span className="font-sans text-[11px] text-muted-foreground">
+              1 to 500 packs (up to 50,000 extra spots for this event)
             </span>
           </div>
           <input
@@ -177,13 +177,13 @@ function BuyCapacityModalBody({
         {/* Summary card */}
         <div className="rounded-2xl border border-copper/30 bg-copper/5 p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Zero-value seats added immediately</span>
+            <span>Extra free-guest spots added immediately</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              +{seatsToAdd.toLocaleString('en-NG')} seats
+              +{seatsToAdd.toLocaleString('en-NG')} spots
             </span>
           </div>
           <div className="flex items-center justify-between pt-2 border-t border-border/40">
-            <span className="font-mono text-xs uppercase tracking-wider font-bold text-foreground">
+            <span className="font-sans text-xs font-bold text-foreground">
               Total Due (NGN)
             </span>
             <span className="font-mono text-lg font-black text-copper">
@@ -195,8 +195,8 @@ function BuyCapacityModalBody({
         <div className="flex items-start gap-2 text-[11px] text-muted-foreground leading-relaxed">
           <Sparkles className="h-3.5 w-3.5 text-copper shrink-0 mt-0.5" />
           <span>
-            Applies to this event immediately upon payment confirmation. Cancelling unused guest
-            passes releases seats back into your event allowance.
+            Applies to this event only immediately upon payment confirmation. Cancelling unused guest
+            passes releases spots back into this event&apos;s allowance.
           </span>
         </div>
 
@@ -216,7 +216,7 @@ function BuyCapacityModalBody({
             ) : (
               <>
                 <CreditCard className="h-4 w-4" />
-                Pay {formatKoboAsNGN(totalKobo)} &amp; Unlock +{seatsToAdd.toLocaleString('en-NG')} Seats
+                Pay {formatKoboAsNGN(totalKobo)} &amp; Unlock +{seatsToAdd.toLocaleString('en-NG')} Spots
               </>
             )}
           </Button>

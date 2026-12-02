@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Cormorant_Garamond, Syne } from 'next/font/google'
+import { Cormorant_Garamond, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from '@/components/theme-provider'
 import { SentryUserProvider } from '@/components/sentry-user-provider'
@@ -18,10 +18,17 @@ const cormorant = Cormorant_Garamond({
   display: 'swap',
 })
 
-const syne = Syne({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700', '800'],
   variable: '--font-sans',
+  display: 'swap',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
   display: 'swap',
 })
 
@@ -104,7 +111,7 @@ const websiteSchema = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${cormorant.variable} ${syne.variable} antialiased font-sans grain`}>
+      <body className={`${cormorant.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} antialiased font-sans grain`}>
         <JsonLd data={[organizationSchema, websiteSchema]} />
         <ThemeProvider
           attribute="class"

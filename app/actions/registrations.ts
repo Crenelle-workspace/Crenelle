@@ -159,7 +159,7 @@ export async function submitRegistration(eventId: string, formData: FormData): P
     }
 
     ticketTierId = tier.id
-  } else {
+  } else if (!routeToWaitlist) {
     // No ticket_tier_id supplied. If the event sells any public paid tier, the
     // visitor must pick a tier (and pay, or use a 100% coupon) — otherwise
     // omitting the field would register them for free.

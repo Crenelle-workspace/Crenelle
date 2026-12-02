@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { Plus, Trash2, GripVertical, ToggleLeft, ToggleRight, X, Link, Check } from 'lucide-react'
+import { Plus, Trash2, ArrowUp, ArrowDown, ToggleLeft, ToggleRight, X, Link, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { fieldCls, labelCls } from '@/lib/form-styles'
 import type { RegistrationQuestion, RegistrationQuestionType } from '@/lib/types'
@@ -44,7 +44,19 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
   }
 
   function handleRemove(id: string) {
-    push(items.filter((q) => q.id !== id))
+    const updated = items
+      .filter((q) => q.id !== id)
+      .map((q, idx) => ({ ...q, sort_order: idx }))
+    push(updated)
+  }
+
+  function handleMove(index: number, direction: -1 | 1) {
+    const target = index + direction
+    if (target < 0 || target >= items.length) return
+    const next = [...items]
+    const [moved] = next.splice(index, 1)
+    next.splice(target, 0, moved)
+    push(next.map((q, idx) => ({ ...q, sort_order: idx })))
   }
 
   function handleChange<K extends keyof RegistrationQuestion>(id: string, field: K, value: RegistrationQuestion[K]) {
@@ -92,14 +104,14 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+    <div className="space-y-4 rounded-xl border border-border/50 bg-card/40 p-4">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <h3 className="text-sm font-semibold text-foreground">
             Custom Registration Questions
           </h3>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-muted-foreground">
             Collect extra info from registrants — text answers, single-choice, or multi-select.
           </p>
         </div>
@@ -117,7 +129,7 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
 
       {/* Empty state */}
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-200 py-6 text-center text-xs text-zinc-400 dark:border-zinc-800">
+        <div className="rounded-lg border border-dashed border-border/50 py-6 text-center text-xs text-muted-foreground">
           No custom questions yet. Registrants will only see Name, Email, and Phone.
         </div>
       ) : (
@@ -125,13 +137,34 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
           {items.map((q, index) => (
             <div
               key={q.id}
-              className="relative flex flex-col gap-3 rounded-lg border border-zinc-200 bg-zinc-50/50 p-3.5 dark:border-zinc-800 dark:bg-zinc-800/40"
+              className="relative flex flex-col gap-3 rounded-lg border border-border/50 bg-background/60 p-3.5"
             >
               {/* Row header */}
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <GripVertical className="h-4 w-4 text-zinc-300 dark:text-zinc-600 shrink-0" />
-                  <span className="font-mono text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      disabled={index === 0}
+                      onClick={() => handleMove(index, -1)}
+                      aria-label="Move question up"
+                      title="Move up"
+                      className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer transition-colors"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={index === items.length - 1}
+                      onClick={() => handleMove(index, 1)}
+                      aria-label="Move question down"
+                      title="Move down"
+                      className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground disabled:opacity-30 disabled:pointer-events-none cursor-pointer transition-colors"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-muted-foreground">
                     Q{index + 1}
                   </span>
                 </div>
@@ -141,7 +174,7 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
                   <button
                     type="button"
                     onClick={() => handleChange(q.id, 'required', !q.required)}
-                    className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
+                    className={`flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       q.required ? 'text-copper' : 'text-muted-foreground hover:text-foreground'
                     }`}
                     title={q.required ? 'Required — click to make optional' : 'Optional — click to make required'}
@@ -157,7 +190,7 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
                   <button
                     type="button"
                     onClick={() => handleRemove(q.id)}
-                    className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors"
+                    className="rounded p-1 text-muted-foreground hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
                     aria-label="Remove question"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -170,16 +203,16 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
                 <label className={`${labelCls} mb-1.5 block`}>
                   Question Type
                 </label>
-                <div className="grid grid-cols-3 gap-1 rounded-lg border border-zinc-200 bg-zinc-100/70 p-1 dark:border-zinc-700/80 dark:bg-zinc-800/60">
+                <div className="grid grid-cols-3 gap-1 rounded-lg border border-border/50 bg-muted/60 p-1">
                   {(Object.keys(TYPE_LABELS) as RegistrationQuestionType[]).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => handleTypeChange(q.id, t)}
-                      className={`rounded-md py-1.5 px-2 text-center text-xs font-medium transition-all ${
+                      className={`rounded-md py-1.5 px-2 text-center text-xs font-medium transition-all cursor-pointer ${
                         q.type === t
-                          ? 'bg-white text-zinc-900 shadow-sm font-semibold dark:bg-zinc-700 dark:text-zinc-100'
-                          : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                          ? 'bg-background text-foreground shadow-sm font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
                       {TYPE_LABELS[t]}
@@ -206,12 +239,12 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
               {(q.type === 'radio' || q.type === 'checkbox') && (
                 <div className="space-y-2">
                   <label className={labelCls}>
-                    Options <span className="text-muted-foreground/60 normal-case font-normal">(one per option)</span>
+                    Options <span className="text-muted-foreground/70 normal-case font-normal">(one per option)</span>
                   </label>
                   {(q.options ?? []).map((opt, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <div
-                        className={`w-3.5 h-3.5 shrink-0 border-2 border-zinc-300 dark:border-zinc-600 ${
+                        className={`w-3.5 h-3.5 shrink-0 border-2 border-border ${
                           q.type === 'radio' ? 'rounded-full' : 'rounded'
                         }`}
                       />
@@ -226,7 +259,7 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
                         <button
                           type="button"
                           onClick={() => handleRemoveOption(q.id, i)}
-                          className="p-1 text-zinc-400 hover:text-red-500 transition-colors shrink-0"
+                          className="p-1 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 transition-colors shrink-0 cursor-pointer"
                           aria-label="Remove option"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -237,7 +270,7 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
                   <button
                     type="button"
                     onClick={() => handleAddOption(q.id)}
-                    className="flex items-center gap-1 text-[11px] font-medium text-copper hover:text-copper/80 transition-colors mt-1"
+                    className="flex items-center gap-1 text-[11px] font-medium text-copper hover:text-copper/80 transition-colors mt-1 cursor-pointer"
                   >
                     <Plus className="h-3 w-3" />
                     Add option
@@ -251,11 +284,6 @@ export function RegistrationQuestionsEditor({ questions, onChange }: Registratio
     </div>
   )
 }
-
-// ── QuestionLabelInput ─────────────────────────────────────────────────────
-// A label text input with an inline link-insert popover, so organizers can
-// embed clickable links (e.g. "Join the group [here](https://...)") directly
-// in the question text shown to registrants.
 
 interface QuestionLabelInputProps {
   value: string
@@ -342,8 +370,9 @@ function QuestionLabelInput({ value, onChange, placeholder, required }: Question
           <button
             type="button"
             title="Insert link"
+            aria-label="Insert link into question label"
             onClick={openPopover}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
+            className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
               open
                 ? 'border-copper bg-copper/10 text-copper'
                 : 'border-border text-muted-foreground hover:border-copper/50 hover:text-copper'
@@ -386,21 +415,21 @@ function QuestionLabelInput({ value, onChange, placeholder, required }: Question
                     urlError ? 'border-red-500' : 'border-border focus:border-copper'
                   }`}
                 />
-                {urlError && <p className="text-[11px] text-red-500">{urlError}</p>}
+                {urlError && <p className="text-[11px] text-red-600 dark:text-red-400">{urlError}</p>}
               </div>
 
               <div className="flex gap-2 pt-1">
                 <button
                   type="button"
                   onClick={commit}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-copper py-2 font-mono text-[11px] font-semibold uppercase tracking-widest text-white transition-opacity hover:opacity-85"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-copper py-2 font-mono text-[11px] font-semibold uppercase tracking-widest text-white transition-opacity hover:opacity-85 cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5" /> Insert
                 </button>
                 <button
                   type="button"
                   onClick={close}
-                  className="flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
+                  className="flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

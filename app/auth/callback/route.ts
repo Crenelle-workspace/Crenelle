@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       // accepted terms at signup, so we skip to avoid creating a duplicate record
       // (the unique constraint handles it, but skipping is cleaner).
       const userId = sessionData?.user?.id
-      const isPasswordReset = next.startsWith('/settings')
+      const isPasswordReset = next.startsWith('/settings') || next.startsWith('/reset-password')
       if (userId && (termsAccepted || !isPasswordReset)) {
         const consentResult = await recordTermsAcceptance(userId)
         if (!consentResult.success) {

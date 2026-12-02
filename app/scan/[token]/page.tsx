@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ScannerClient from "@/components/scanner/ScannerClient";
 import ScannerStatusView from "@/components/scanner/ScannerStatusView";
@@ -28,7 +27,9 @@ export default async function ScannerPage({
     );
   }
 
-  if (!scannerLink) notFound();
+  if (!scannerLink) {
+    return <ScannerStatusView status="invalid" />
+  };
 
   const event = scannerLink.event as unknown as {
     name?: string;

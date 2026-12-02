@@ -123,7 +123,7 @@ export async function updateEvent(id: string, formData: FormData) {
   // Fetch current event to check the current banner_url before updating
   const { data: currentEvent } = await supabase
     .from('events')
-    .select('banner_url, registration_slug')
+    .select('banner_url, registration_slug, date')
     .eq('id', id)
     .single()
 
@@ -143,7 +143,7 @@ export async function updateEvent(id: string, formData: FormData) {
   const eventDate = formData.get('date') as string
   const eventTz = (formData.get('timezone') as string) || 'Africa/Lagos'
 
-  if (eventDate) {
+  if (eventDate && eventDate !== (currentEvent as { date?: string } | null)?.date) {
     let todayStr: string
     try {
       todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: eventTz }).format(new Date())

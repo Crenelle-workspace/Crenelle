@@ -15,10 +15,10 @@ interface StatusChangeDialogProps {
 }
 
 const statuses = [
-  { value: 'draft',     label: 'Draft',     desc: 'Setup in progress, scanning closed' },
-  { value: 'published', label: 'Published', desc: 'Ready to go, scanning not yet open' },
-  { value: 'live',      label: 'Live',      desc: 'Scanning open — ushers can admit guests' },
-  { value: 'ended',     label: 'Ended',     desc: 'Event over, all scanning blocked' },
+  { value: 'draft',     label: 'Draft',     desc: 'Hidden from guests. Registration and door scanning are closed.' },
+  { value: 'published', label: 'Published', desc: 'Registration page is live and guests can sign up. Door scanning stays closed until event day.' },
+  { value: 'live',      label: 'Live',      desc: 'Event day mode — ushers can scan QR passes at the door.' },
+  { value: 'ended',     label: 'Ended',     desc: 'Event is over. Registration and door scanning are closed.' },
 ]
 
 export function StatusChangeDialog({

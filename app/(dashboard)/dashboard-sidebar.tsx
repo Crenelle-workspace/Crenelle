@@ -62,11 +62,9 @@ export function DashboardSidebar({
   const pathname = usePathname()
   const [statusDialogOpen, setStatusDialogOpen] = useState(false)
 
-  // Ensure unique events by id defensively
   const uniqueEvents = Array.from(new Map(events.map((e) => [e.id, e])).values())
 
   // ── Context resolution ───────────────────────────────────────
-  // Detect /events/[id]/* (excluding /events/new and /events)
   const eventMatch = pathname.match(/^\/events\/([^/]+)(?:\/.*)?$/)
   const isEventDetail = Boolean(eventMatch && eventMatch[1] !== 'new')
   const activeEventId = isEventDetail && eventMatch ? eventMatch[1] : null
@@ -77,48 +75,72 @@ export function DashboardSidebar({
 
   // Readiness calculations
   const setupItems = [
-    { label: 'Org Details', isComplete: setupStatus.hasOrgName, href: '/settings/general' },
-    { label: 'Sender Profile', isComplete: setupStatus.hasSenderProfile, href: '/settings/sender-profiles' },
-    { label: 'Payout Account', isComplete: setupStatus.hasPaymentSubaccount, href: '/settings/payments' },
+    { label: 'Organisation', isComplete: setupStatus.hasOrgName, href: '/settings/general' },
+    { label: 'Email Sender', isComplete: setupStatus.hasSenderProfile, href: '/settings/sender-profiles' },
+    { label: 'Payout Bank', isComplete: setupStatus.hasPaymentSubaccount, href: '/settings/payments' },
     { label: 'Email Footer', isComplete: setupStatus.hasEmailFooter, href: '/settings/general' },
   ]
   const completedSetupCount = setupItems.filter((i) => i.isComplete).length
   const setupPercent = Math.round((completedSetupCount / setupItems.length) * 100)
   const nextIncompleteSetup = setupItems.find((i) => !i.isComplete)
 
-  // ── Mode-specific navigation items ───────────────────────────
-  const eventTabs = activeEventId
+  // ── Chronological grouped event navigation ───────────────────
+  const eventGroups: Array<{
+    heading: string
+    items: Array<{
+      label: string
+      href: string
+      exact: boolean
+      icon: React.ComponentType<{ className?: string }>
+      isLive?: boolean
+    }>
+  }> = activeEventId
     ? [
-        { label: 'Overview', href: `/events/${activeEventId}`, exact: true, icon: LayoutDashboard },
-        { label: 'Tickets', href: `/events/${activeEventId}/tickets`, exact: false, icon: Ticket },
-        ...(activeEvent?.event_type === 'open'
-          ? [{ label: 'Registrations', href: `/events/${activeEventId}/registrations`, exact: false, icon: FileText }]
-          : []),
-        { label: 'Guests', href: `/events/${activeEventId}/guests`, exact: false, icon: Users },
         {
-          label: 'Live Dashboard',
-          href: `/events/${activeEventId}/dashboard`,
-          exact: false,
-          icon: Activity,
-          isLive: activeEvent?.status === 'live',
+          heading: 'Setup',
+          items: [
+            { label: 'Overview', href: `/events/${activeEventId}`, exact: true, icon: LayoutDashboard },
+            { label: 'Tickets', href: `/events/${activeEventId}/tickets`, exact: false, icon: Ticket },
+            { label: 'Email Theme', href: `/events/${activeEventId}/email`, exact: false, icon: Mail },
+          ],
         },
-        { label: 'Scanner Links', href: `/events/${activeEventId}/scanner-links`, exact: false, icon: ScanLine },
-        { label: 'Email', href: `/events/${activeEventId}/email`, exact: false, icon: Mail },
-        { label: 'Passes', href: `/events/${activeEventId}/cards`, exact: false, icon: QrCode },
-        ...(activeEvent?.isOwner !== false
-          ? [{ label: 'Team', href: `/events/${activeEventId}/team`, exact: false, icon: UserPlus }]
-          : []),
+        {
+          heading: 'Guests & Access',
+          items: [
+            ...(activeEvent?.event_type === 'open'
+              ? [{ label: 'Registrations', href: `/events/${activeEventId}/registrations`, exact: false, icon: FileText }]
+              : []),
+            { label: 'Guests', href: `/events/${activeEventId}/guests`, exact: false, icon: Users },
+            ...(activeEvent?.isOwner !== false
+              ? [{ label: 'Team', href: `/events/${activeEventId}/team`, exact: false, icon: UserPlus }]
+              : []),
+          ],
+        },
+        {
+          heading: 'Door & Event Day',
+          items: [
+            { label: 'Scanner Links', href: `/events/${activeEventId}/scanner-links`, exact: false, icon: ScanLine },
+            {
+              label: 'Live Dashboard',
+              href: `/events/${activeEventId}/dashboard`,
+              exact: false,
+              icon: Activity,
+              isLive: activeEvent?.status === 'live',
+            },
+            { label: 'Print Passes', href: `/events/${activeEventId}/cards`, exact: false, icon: QrCode },
+          ],
+        },
       ]
     : []
 
   const settingsTabs = [
-    { label: 'Sender Profiles', href: '/settings/sender-profiles', icon: Mail },
-    { label: 'Account', href: '/settings/account', icon: User },
     { label: 'General', href: '/settings/general', icon: Sliders },
+    { label: 'Account', href: '/settings/account', icon: User },
     { label: 'Payments', href: '/settings/payments', icon: CreditCard },
+    { label: 'Email Sender', href: '/settings/sender-profiles', icon: Mail },
   ]
 
-  const canEditStatus = activeEvent?.isOwner !== false && activeEvent?.role !== 'viewer' && activeEvent?.role !== 'checkin_staff'
+  const canEditStatus = activeEvent?.isOwner === true
 
   return (
     <aside
@@ -173,7 +195,7 @@ export function DashboardSidebar({
             <div className="p-3 rounded-2xl bg-card/50 border border-border/40 shadow-xs space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-copper">
-                  {activeEvent?.event_type === 'open' ? 'Open Event' : 'Event Workspace'}
+                  {activeEvent?.event_type === 'open' ? 'Public Event' : 'Invite-Only'}
                 </span>
                 {activeEvent && (
                   <>
@@ -257,51 +279,55 @@ export function DashboardSidebar({
                 </span>
                 {activeEvent && !activeEvent.isOwner && activeEvent.role && (
                   <span className="font-mono text-[9px] uppercase text-copper font-semibold">
-                    {activeEvent.role}
+                    {activeEvent.role.replace(/_/g, ' ')}
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Event Tabs Navigation */}
-            <div>
-              <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground/75 px-3 mb-2 block">
-                Event Sections
-              </span>
-              <nav aria-label="Event navigation" className="space-y-1">
-                {eventTabs.map((tab) => {
-                  const Icon = tab.icon
-                  const isActive = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href)
+            {/* Grouped Event Tabs Navigation */}
+            <nav aria-label="Event navigation" className="space-y-4">
+              {eventGroups.map((group) => (
+                <div key={group.heading}>
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground/75 px-3 mb-1.5 block">
+                    {group.heading}
+                  </span>
+                  <div className="space-y-0.5">
+                    {group.items.map((tab) => {
+                      const Icon = tab.icon
+                      const isActive = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href)
 
-                  return (
-                    <Link
-                      key={tab.label}
-                      href={tab.href}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={`flex items-center justify-between px-3.5 py-2 rounded-xl font-sans text-xs font-bold transition-all duration-200 ${
-                        isActive
-                          ? 'bg-foreground text-background shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-stone-500/10'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 truncate">
-                        <Icon
-                          className={`h-4 w-4 shrink-0 transition-colors ${
-                            isActive ? 'text-background' : 'text-copper'
+                      return (
+                        <Link
+                          key={tab.label}
+                          href={tab.href}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`flex items-center justify-between px-3.5 py-2 rounded-xl font-sans text-xs font-bold transition-all duration-200 ${
+                            isActive
+                              ? 'bg-foreground text-background shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground hover:bg-stone-500/10'
                           }`}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">{tab.label}</span>
-                      </div>
+                        >
+                          <div className="flex items-center gap-2.5 truncate">
+                            <Icon
+                              className={`h-4 w-4 shrink-0 transition-colors ${
+                                isActive ? 'text-background' : 'text-copper'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{tab.label}</span>
+                          </div>
 
-                      {tab.isLive && (
-                        <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0 ml-1.5" />
-                      )}
-                    </Link>
-                  )
-                })}
-              </nav>
-            </div>
+                          {tab.isLive && (
+                            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0 ml-1.5" />
+                          )}
+                        </Link>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </nav>
           </div>
         ) : isSettings ? (
           /* ========================================================= */
@@ -310,11 +336,11 @@ export function DashboardSidebar({
           <div className="space-y-4">
             <div>
               <Link
-                href="/events"
+                href="/home"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground hover:bg-stone-500/10 rounded-lg transition-colors group"
               >
                 <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
-                <span>All events</span>
+                <span>Back to Home</span>
               </Link>
             </div>
 
@@ -353,16 +379,14 @@ export function DashboardSidebar({
           </div>
         ) : (
           /* ========================================================= */
-          /* MODE C: WORKSPACE GLOBAL MODE (/events, /finances)        */
+          /* MODE C: WORKSPACE GLOBAL MODE (/home, /events, /finances) */
           /* ========================================================= */
           <div className="space-y-6">
-            {/* Primary Hub */}
             <div>
               <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground/75 px-3 mb-2 block">
-                Workspace Hub
+                Workspace
               </span>
               <nav aria-label="Main sections" className="space-y-1">
-                {/* Home */}
                 <Link
                   href="/home"
                   aria-current={pathname === '/home' ? 'page' : undefined}
@@ -381,7 +405,6 @@ export function DashboardSidebar({
                   <span>Home</span>
                 </Link>
 
-                {/* Events */}
                 <Link
                   href="/events"
                   aria-current={pathname === '/events' ? 'page' : undefined}
@@ -411,7 +434,6 @@ export function DashboardSidebar({
                   </span>
                 </Link>
 
-                {/* Finances */}
                 <Link
                   href="/finances"
                   aria-current={pathname.startsWith('/finances') ? 'page' : undefined}
@@ -437,7 +459,7 @@ export function DashboardSidebar({
               <div>
                 <div className="flex items-center justify-between px-3 mb-2">
                   <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground/75 block">
-                    Active Events
+                    Your Events
                   </span>
                   <Link
                     href="/events/new"
@@ -485,14 +507,13 @@ export function DashboardSidebar({
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-copper inline-flex items-center gap-1">
                   <Sparkles className="h-3 w-3" />
-                  Readiness
+                  Account Setup
                 </span>
                 <span className="font-mono text-[9px] font-bold text-muted-foreground">
                   {completedSetupCount}/{setupItems.length}
                 </span>
               </div>
 
-              {/* Progress Bar */}
               <div className="w-full h-1.5 bg-stone-500/10 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-copper rounded-full transition-all duration-500"
@@ -503,14 +524,14 @@ export function DashboardSidebar({
               {completedSetupCount === setupItems.length ? (
                 <div className="flex items-center gap-1.5 text-[11px] font-sans font-medium text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>Workspace configured</span>
+                  <span>Setup complete</span>
                 </div>
               ) : nextIncompleteSetup ? (
                 <Link
                   href={nextIncompleteSetup.href}
                   className="group flex items-center justify-between text-[11px] font-sans font-medium text-muted-foreground hover:text-copper transition-colors"
                 >
-                  <span className="truncate">Setup: {nextIncompleteSetup.label}</span>
+                  <span className="truncate">Next: {nextIncompleteSetup.label}</span>
                   <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </Link>
               ) : null}
@@ -523,7 +544,7 @@ export function DashboardSidebar({
               </span>
               <nav aria-label="Preferences" className="space-y-1">
                 <Link
-                  href="/settings/sender-profiles"
+                  href="/settings/general"
                   className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-sans text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-stone-500/10 transition-all duration-200"
                 >
                   <Settings className="h-4 w-4 shrink-0 text-copper" aria-hidden="true" />
@@ -551,7 +572,7 @@ export function DashboardSidebar({
                 {userEmail}
               </span>
               <span className="block font-sans text-[10px] text-muted-foreground">
-                Workspace Owner
+                Organizer Account
               </span>
             </div>
           </div>

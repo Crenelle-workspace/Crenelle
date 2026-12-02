@@ -264,23 +264,23 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
         </div>
       </div>
 
-      {/* ── Connected Accounts ── */}
-      <div className="border border-border bg-card">
+      {/* ── Sign-in Methods ── */}
+      <div className="border border-border bg-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-1 h-4 bg-copper shrink-0" aria-hidden="true" />
-            <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-foreground">
-              Connected Accounts
+            <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
+              Sign-in methods
             </h2>
           </div>
           {loadingIdentities && <Loader2 className="size-3.5 animate-spin text-copper" />}
         </div>
         <div className="px-6 py-6 space-y-6">
           <p className="font-sans text-xs text-muted-foreground leading-relaxed">
-            Link social accounts to log in with a single click. Unlinking a service requires having another authentication method active.
+            Connect Google to sign in with one click. Keep at least one sign-in method active so you don&apos;t get locked out.
           </p>
 
-          <div className="flex flex-col gap-4 p-4 border border-border bg-muted/40">
+          <div className="flex flex-col gap-4 p-4 rounded-xl border border-border bg-muted/40">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
@@ -290,11 +290,11 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
                   <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/>
                 </svg>
                 <div className="flex flex-col">
-                  <span className="font-sans text-xs font-semibold text-foreground uppercase tracking-wide">
+                  <span className="font-sans text-xs font-semibold text-foreground">
                     Google Sign-in
                   </span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    {hasGoogle ? 'CONNECTED' : 'DISCONNECTED'}
+                  <span className={`font-sans text-[11px] font-medium ${hasGoogle ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                    {hasGoogle ? 'Connected' : 'Not connected'}
                   </span>
                 </div>
               </div>
@@ -304,7 +304,7 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
                   type="button"
                   onClick={handleUnlinkGoogle}
                   disabled={totalIdentities <= 1 || loadingIdentities}
-                  className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-denied border border-denied/40 hover:border-denied bg-transparent px-4 py-2 transition-all hover:bg-denied/5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="font-sans text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/40 hover:border-red-500 rounded-full bg-transparent px-4 py-2 transition-all hover:bg-red-500/5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   Disconnect
                 </button>
@@ -313,7 +313,7 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
                   type="button"
                   onClick={handleLinkGoogle}
                   disabled={loadingIdentities}
-                  className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-foreground border border-border hover:border-foreground/40 bg-transparent px-4 py-2 transition-all hover:bg-foreground/5 cursor-pointer"
+                  className="font-sans text-xs font-semibold text-foreground border border-border hover:border-foreground/40 rounded-full bg-transparent px-4 py-2 transition-all hover:bg-foreground/5 cursor-pointer"
                 >
                   Connect
                 </button>
@@ -321,9 +321,9 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
             </div>
 
             {hasGoogle && totalIdentities <= 1 && (
-              <div className="mt-2 text-[10px] font-mono text-copper uppercase tracking-wide flex items-center gap-1.5 border-t border-border/40 pt-2">
-                <ShieldAlert className="size-3.5 text-copper" />
-                Cannot disconnect Google: Set a password first to keep your account accessible.
+              <div className="mt-2 text-xs font-sans text-copper flex items-center gap-1.5 border-t border-border/40 pt-2">
+                <ShieldAlert className="size-3.5 text-copper shrink-0" />
+                Set a password below before disconnecting Google so you can still log in.
               </div>
             )}
           </div>
@@ -331,26 +331,26 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
       </div>
 
       {/* ── Password Management ── */}
-      <div className="border border-border bg-card">
+      <div className="border border-border bg-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-3">
           <KeyRound className="size-4 text-copper" />
-          <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-foreground">
+          <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
             Password Settings
           </h2>
         </div>
         <div className="px-6 py-6 space-y-6">
           {!hasEmail ? (
-            <div className="p-4 border border-border bg-muted/40 text-xs text-muted-foreground leading-relaxed">
-              <p className="font-mono text-[10px] text-copper uppercase tracking-wide mb-1 flex items-center gap-1.5">
+            <div className="p-4 rounded-xl border border-border bg-muted/40 text-xs text-muted-foreground leading-relaxed">
+              <p className="font-sans text-xs font-semibold text-copper mb-1 flex items-center gap-1.5">
                 <ShieldAlert className="size-3.5" />
-                No local password configured
+                No password set
               </p>
-              You are currently logging in via Google. Set a password below to allow logging in with your email address and password.
+              You currently sign in with Google. Set a password below if you would also like to sign in with your email address and password.
             </div>
           ) : null}
 
           <form onSubmit={handleUpdatePassword} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-2">
                 <label htmlFor="new-pass" className={labelCls}>
                   {hasEmail ? 'New password' : 'Create password'}
@@ -379,22 +379,22 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
               </div>
             </div>
 
-            <div className="p-3 border border-border/40 bg-muted/20 font-mono text-[9px] text-muted-foreground uppercase tracking-wider space-y-1">
-              <p className="font-sans font-bold text-[10px] text-foreground/80 tracking-normal mb-1 text-left">Password requirements:</p>
+            <div className="p-3.5 rounded-xl border border-border/40 bg-muted/20 font-sans text-xs text-muted-foreground space-y-1">
+              <p className="font-semibold text-foreground/80 mb-1">Password requirements:</p>
               <div className="flex items-center gap-1.5">
-                <span className={password.length >= 8 ? 'text-moss' : ''}>{password.length >= 8 ? '✓' : '•'} At least 8 characters</span>
+                <span className={password.length >= 8 ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>{password.length >= 8 ? '✓' : '•'} At least 8 characters</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className={/[A-Z]/.test(password) ? 'text-moss' : ''}>{/[A-Z]/.test(password) ? '✓' : '•'} Upper-case letter</span>
+                <span className={/[A-Z]/.test(password) ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>{/[A-Z]/.test(password) ? '✓' : '•'} An uppercase letter</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className={/[a-z]/.test(password) ? 'text-moss' : ''}>{/[a-z]/.test(password) ? '✓' : '•'} Lower-case letter</span>
+                <span className={/[a-z]/.test(password) ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>{/[a-z]/.test(password) ? '✓' : '•'} A lowercase letter</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className={/[0-9]/.test(password) ? 'text-moss' : ''}>{/[0-9]/.test(password) ? '✓' : '•'} Numerical digit</span>
+                <span className={/[0-9]/.test(password) ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>{/[0-9]/.test(password) ? '✓' : '•'} A number</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className={/[^A-Za-z0-9]/.test(password) ? 'text-moss' : ''}>{/[^A-Za-z0-9]/.test(password) ? '✓' : '•'} Special character</span>
+                <span className={/[^A-Za-z0-9]/.test(password) ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>{/[^A-Za-z0-9]/.test(password) ? '✓' : '•'} A special character (e.g. !@#$)</span>
               </div>
             </div>
 
@@ -402,7 +402,7 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
               <button
                 type="submit"
                 disabled={updatingPassword || !password || password !== confirmPassword}
-                className="inline-flex items-center gap-2 bg-foreground text-background font-sans text-xs font-semibold uppercase tracking-[0.12em] px-6 py-3 hover:opacity-80 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 bg-copper hover:bg-copper-dark text-white font-sans text-xs font-bold px-6 py-3 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {updatingPassword && <Loader2 className="size-3.5 animate-spin" />}
                 {hasEmail ? 'Update Password' : 'Set Password'}
@@ -413,7 +413,7 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
                   type="button"
                   onClick={handleSendResetEmail}
                   disabled={sendingReset}
-                  className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-foreground/60 hover:text-foreground px-4 py-3 border border-border hover:border-foreground/30 transition-all cursor-pointer flex items-center gap-1.5"
+                  className="font-sans text-xs font-semibold text-foreground/70 hover:text-foreground px-4 py-3 border border-border rounded-full hover:border-foreground/30 transition-all cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   {sendingReset && <Loader2 className="size-3.5 animate-spin" />}
                   Send reset link
@@ -425,58 +425,58 @@ export function AccountSettingsForm({ user: initialUser }: AccountSettingsFormPr
       </div>
 
       {/* ── Security & Sessions ── */}
-      <div className="border border-border bg-card">
+      <div className="border border-border bg-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-3">
           <UserCircle className="size-4 text-copper" />
-          <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-foreground">
-            Sessions & Security
+          <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
+            Devices &amp; Security
           </h2>
         </div>
         <div className="px-6 py-6 space-y-4">
           <p className="font-sans text-xs text-muted-foreground leading-relaxed">
-            Logged in on another machine or public device? Terminate all other sessions except your current browser window to secure your account.
+            Signed in on another phone or computer? Log out of every other device while keeping this browser signed in.
           </p>
           <button
             type="button"
             onClick={handleSignOutOthers}
             disabled={signingOutOthers}
-            className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-foreground/80 hover:text-foreground px-4 py-3 border border-border hover:border-foreground/40 hover:bg-foreground/5 transition-all cursor-pointer flex items-center gap-2"
+            className="font-sans text-xs font-semibold text-foreground/80 hover:text-foreground px-5 py-3 border border-border rounded-full hover:border-foreground/40 hover:bg-foreground/5 transition-all cursor-pointer flex items-center gap-2"
           >
             {signingOutOthers ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : (
               <LogOut className="size-3.5 text-copper" />
             )}
-            Sign out of other sessions
+            Sign out on other devices
           </button>
         </div>
       </div>
 
       {/* ── Danger Zone ── */}
-      <div className="border border-denied/30 bg-card">
-        <div className="px-6 py-4 border-b border-denied/20 flex items-center justify-between">
+      <div className="border border-red-500/30 bg-card rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-red-500/20 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Trash2 className="size-4 text-denied" />
-            <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-denied">
-              Danger Zone
+            <Trash2 className="size-4 text-red-600 dark:text-red-400" />
+            <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+              Delete Account
             </h2>
           </div>
         </div>
         <div className="px-6 py-6">
           {!showDeleteConfirm ? (
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <p className="font-sans text-xs text-muted-foreground leading-relaxed">
-                  Permanently delete your user profile, configurations, and all managed events.
+                  Permanently remove your Crenelle account, settings, and all events you created. If you have upcoming or active events, guests will lose access to their event page and passes.
                 </p>
-                <p className="font-mono text-[9px] text-denied uppercase tracking-wider">
-                  ⚠️ This action is final and cannot be recovered.
+                <p className="font-sans text-xs font-semibold text-red-600 dark:text-red-400">
+                  This cannot be undone.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowDeleteConfirm(true)}
-                className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-denied border border-denied/40 hover:border-denied bg-transparent px-4 py-3 hover:bg-denied/5 transition-all cursor-pointer shrink-0"
+                className="font-sans text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/40 hover:border-red-500 rounded-full bg-transparent px-5 py-3 hover:bg-red-500/5 transition-all cursor-pointer shrink-0"
               >
                 Delete account
               </button>

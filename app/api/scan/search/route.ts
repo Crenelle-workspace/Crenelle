@@ -94,14 +94,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid or inactive scanner link' }, { status: 403 })
   }
 
-  // Fuzzy search: case-insensitive substring match on attendee name
-  // Join through invitations so we only surface attendees with valid invitations
-  const { data: attendees } = await supabase
+  const pattern = `%${escapeLikePattern(q)}%`
+
+  // Fuzzy search: case-insensitive substring match on attendee name first,
+  // falling back to email match if no names matched.
+  let { data: attendees } = await supabase
     .from('attendees')
     .select('id, name, phone, invitations(id, party_size, seat_info, status)')
     .eq('event_id', link.event_id)
-    .ilike('name', `%${escapeLikePattern(q)}%`)
+    .ilike('name', pattern)
     .limit(10)
+
+  if (!attendees || attendees.length === 0) {
+    const emailRes = await supabase
+      .from('attendees')
+      .select('id, name, phone, invitations(id, party_size, seat_info, status)')
+      .eq('event_id', link.event_id)
+      .ilike('email', pattern)
+      .limit(10)
+    attendees = emailRes.data
+  }
 
   const results = (attendees ?? [])
     .map((a) => {

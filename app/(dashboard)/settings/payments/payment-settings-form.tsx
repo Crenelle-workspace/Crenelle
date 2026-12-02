@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import { Loader2, CreditCard, CheckCircle2, Building2, AlertTriangle, ChevronDown, Calculator, Receipt } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
+import { Loader2, CreditCard, CheckCircle2, Building2, AlertTriangle, ChevronDown, Calculator, Receipt, ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { fieldCls, labelCls, hintCls } from '@/lib/form-styles'
 import type { OrganizerPaymentSettings } from '@/lib/types'
@@ -37,8 +38,7 @@ export function PaymentSettingsForm({ settings }: Props) {
   const [isConnecting, setIsConnecting] = useState(false)
   const [isLoadingBanks, setIsLoadingBanks] = useState(false)
 
-  // Load banks on dropdown open
-  async function loadBanks() {
+  const loadBanks = useCallback(async () => {
     if (banksLoaded) return
     setIsLoadingBanks(true)
     try {
@@ -55,7 +55,14 @@ export function PaymentSettingsForm({ settings }: Props) {
     } finally {
       setIsLoadingBanks(false)
     }
-  }
+  }, [banksLoaded])
+
+  // Preload Nigerian banks automatically on mount when not yet connected
+  useEffect(() => {
+    if (!isConnected) {
+      void loadBanks()
+    }
+  }, [isConnected, loadBanks])
 
   function handleBankChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const selected = banks.find((b) => b.code === e.target.value)
@@ -120,8 +127,7 @@ export function PaymentSettingsForm({ settings }: Props) {
       if (!res.ok || json.error) {
         toast.error(json.error ?? 'Failed to connect account. Please try again.')
       } else {
-        toast.success('Bank account connected! Payouts will be settled T+1.')
-        // Reload page to show connected state
+        toast.success('Bank account connected! Ticket sales settle on the next business day.')
         window.location.reload()
       }
     } catch {
@@ -138,28 +144,40 @@ export function PaymentSettingsForm({ settings }: Props) {
   })
 
   return (
-    <div className="space-y-6 select-none">
+    <div className="space-y-6">
 
       {/* ── Settlement info banner ── */}
       <section className="bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl overflow-hidden shadow-2xl">
-        <div className="px-6 sm:px-8 py-5 border-b border-border/40 flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-copper/10 text-copper">
-            <CreditCard className="size-4" aria-hidden="true" />
+        <div className="px-6 sm:px-8 py-5 border-b border-border/40 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-copper/10 text-copper">
+              <CreditCard className="size-4" aria-hidden="true" />
+            </div>
+            <h2 className="font-sans text-base font-bold text-foreground tracking-tight">
+              Payout Bank Account
+            </h2>
           </div>
-          <h2 className="font-sans text-base font-bold text-foreground tracking-tight">
-            Payout Bank Account
-          </h2>
+
+          {isConnected && (
+            <Link
+              href="/events"
+              className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-copper hover:underline"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to Events
+            </Link>
+          )}
         </div>
 
         {/* Connected state */}
         {isConnected && settings ? (
           <div className="px-6 sm:px-8 py-6 space-y-4">
-            <div className="flex items-start gap-3 p-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/10">
-              <CheckCircle2 className="size-4 text-emerald-400 mt-0.5 shrink-0" />
+            <div className="flex items-start gap-3 p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10">
+              <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
               <div>
-                <p className="font-sans text-sm font-bold text-foreground">Bank account verified & connected</p>
-                <p className="font-mono text-[10px] text-emerald-400/80 mt-0.5 uppercase tracking-wider font-bold">
-                  Payouts settled T+1 (next business day)
+                <p className="font-sans text-sm font-bold text-foreground">Bank account verified &amp; connected</p>
+                <p className="font-sans text-xs text-emerald-600 dark:text-emerald-400 mt-0.5 font-semibold">
+                  Ticket sales settle to your bank on the next business day
                 </p>
               </div>
             </div>
@@ -180,7 +198,11 @@ export function PaymentSettingsForm({ settings }: Props) {
             </div>
 
             <p className={hintCls}>
-              To update your bank account, contact support. Subaccount code:{' '}
+              To change your payout bank account later, email{' '}
+              <a href="mailto:support@crenelle.org" className="text-copper font-semibold hover:underline">
+                support@crenelle.org
+              </a>
+              . Paystack Payout ID:{' '}
               <code className="font-mono text-xs text-muted-foreground">
                 {settings.paystack_subaccount_code}
               </code>
@@ -191,12 +213,16 @@ export function PaymentSettingsForm({ settings }: Props) {
         /* Not connected state */
           <div className="px-6 py-6 space-y-5">
             {/* Warning */}
-            <div className="flex items-start gap-3 p-4 border border-amber-500/20 bg-amber-500/5">
-              <AlertTriangle className="size-4 text-amber-500 mt-0.5 shrink-0" />
-              <div>
+            <div className="flex items-start gap-3 p-4 rounded-2xl border border-amber-500/25 bg-amber-500/5">
+              <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <div className="space-y-1">
                 <p className="font-sans text-sm font-semibold text-foreground">Bank account not connected</p>
-                <p className="font-mono text-[10px] text-muted-foreground mt-1 uppercase tracking-wide">
-                  You must connect a bank account before guests can pay for tickets.
+                <p className="font-sans text-xs text-muted-foreground leading-relaxed">
+                  Connect a bank account before guests can buy paid tickets. Free events work without a bank account.
+                </p>
+                <p className="font-sans text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                  Double-check your details: once connected, your payout account locks for security. To change it later, contact{' '}
+                  <a href="mailto:support@crenelle.org" className="underline">support@crenelle.org</a>.
                 </p>
               </div>
             </div>
@@ -209,7 +235,7 @@ export function PaymentSettingsForm({ settings }: Props) {
                   id="bank-select"
                   value={bankCode}
                   onChange={handleBankChange}
-                  onFocus={loadBanks}
+                  onFocus={() => void loadBanks()}
                   disabled={isLoadingBanks}
                   className={[fieldCls, 'appearance-none pr-10'].join(' ')}
                 >
@@ -248,7 +274,7 @@ export function PaymentSettingsForm({ settings }: Props) {
                   type="button"
                   onClick={handleResolveAccount}
                   disabled={isResolvingAccount || !bankCode || accountNumber.length !== 10}
-                  className="px-4 py-2.5 bg-foreground text-background font-sans text-xs font-semibold uppercase tracking-[0.14em] hover:opacity-80 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                  className="px-5 py-2.5 bg-foreground text-background font-sans text-xs font-semibold rounded-xl hover:opacity-80 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                 >
                   {isResolvingAccount ? (
                     <span className="flex items-center gap-1.5">
@@ -259,16 +285,16 @@ export function PaymentSettingsForm({ settings }: Props) {
                   )}
                 </button>
               </div>
-              <p className={hintCls}>Enter your 10-digit NUBAN account number.</p>
+              <p className={hintCls}>Enter your 10-digit Nigerian bank account number.</p>
             </div>
 
             {/* Resolved account name confirmation */}
             {resolvedAccountName && (
-              <div className="flex items-center gap-3 p-4 border border-green-500/20 bg-green-500/5">
-                <CheckCircle2 className="size-4 text-green-500 shrink-0" />
+              <div className="flex items-center gap-3 p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10">
+                <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">Account name</p>
-                  <p className="font-sans text-sm font-semibold text-foreground mt-0.5">{resolvedAccountName}</p>
+                  <p className="font-sans text-xs font-medium text-emerald-600 dark:text-emerald-400">Account Name Verified</p>
+                  <p className="font-sans text-sm font-bold text-foreground mt-0.5">{resolvedAccountName}</p>
                 </div>
               </div>
             )}
@@ -279,7 +305,7 @@ export function PaymentSettingsForm({ settings }: Props) {
                 type="button"
                 onClick={handleConnect}
                 disabled={isConnecting}
-                className="w-full flex items-center justify-center gap-2 bg-copper text-background font-sans text-sm font-semibold uppercase tracking-[0.14em] px-6 py-3.5 hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 bg-copper hover:bg-copper-dark text-white font-sans text-sm font-bold px-6 py-3.5 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isConnecting ? (
                   <><Loader2 className="size-4 animate-spin" /> Connecting…</>
@@ -293,11 +319,11 @@ export function PaymentSettingsForm({ settings }: Props) {
       </section>
 
       {/* ── Payment Breakdown Calculator ── */}
-      <section className="bg-card border border-border">
+      <section className="bg-card border border-border rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-2.5">
           <Calculator className="size-4 text-copper" />
-          <h2 className="font-sans text-[11px] font-semibold uppercase tracking-[0.25em] text-foreground">
-            Payment Breakdown Calculator
+          <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
+            Fee &amp; Payout Calculator
           </h2>
         </div>
         <div className="px-6 py-6 space-y-5">
@@ -306,8 +332,8 @@ export function PaymentSettingsForm({ settings }: Props) {
               <label htmlFor="sample-ticket-price" className={labelCls}>
                 Sample Ticket Price (NGN)
               </label>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                Enter an amount to preview the fee breakdown.
+              <p className="font-sans text-xs text-muted-foreground">
+                Type a ticket price to preview what guests pay and what arrives in your bank.
               </p>
             </div>
             <div className="relative w-full sm:w-48">
@@ -324,53 +350,60 @@ export function PaymentSettingsForm({ settings }: Props) {
           </div>
 
           {/* Breakdown results */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <div className="p-3.5 rounded-xl bg-background border border-border/60 space-y-1 font-mono">
-              <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">Ticket Fee</span>
-              <span className="text-sm font-semibold text-foreground">{formatKoboAsNGN(breakdown.ticketFeeKobo)}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+            <div className="p-3.5 rounded-xl bg-background border border-border/60 space-y-1">
+              <span className="font-sans text-xs text-muted-foreground block">Your Ticket Price</span>
+              <span className="font-mono text-sm font-semibold text-foreground">{formatKoboAsNGN(breakdown.ticketFeeKobo)}</span>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-background border border-border/60 space-y-1 font-mono">
-              <span className="text-[10px] text-copper uppercase tracking-wider block">Crenelle Processing Fee ({breakdown.platformFeePercent}%)</span>
-              <span className="text-sm font-semibold text-copper">{formatKoboAsNGN(breakdown.crenelleChargeKobo)}</span>
-              <span className="text-[9px] text-muted-foreground/60 block pt-0.5">Includes Paystack gateway charges</span>
+            <div className="p-3.5 rounded-xl bg-background border border-border/60 space-y-1">
+              <span className="font-sans text-xs text-copper block">Service &amp; Card Fee ({breakdown.platformFeePercent}%)</span>
+              <span className="font-mono text-sm font-semibold text-copper">{formatKoboAsNGN(breakdown.crenelleChargeKobo)}</span>
+              <span className="font-sans text-[11px] text-muted-foreground block pt-0.5">Added on top for buyer</span>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-copper/10 border border-copper/30 space-y-1 font-mono">
-              <span className="text-[10px] text-copper uppercase tracking-wider block font-bold">Your Net Payout</span>
-              <span className="text-sm font-bold text-copper">{formatKoboAsNGN(breakdown.organiserPayoutKobo)}</span>
+            <div className="p-3.5 rounded-xl bg-background border border-border/60 space-y-1">
+              <span className="font-sans text-xs font-semibold text-foreground block">What Buyer Pays</span>
+              <span className="font-mono text-sm font-bold text-foreground">{formatKoboAsNGN(breakdown.totalAmountKobo)}</span>
+              <span className="font-sans text-[11px] text-muted-foreground block pt-0.5">Rounded to nearest ₦10</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-copper/10 border border-copper/30 space-y-1">
+              <span className="font-sans text-xs text-copper block font-bold">Your Net Payout</span>
+              <span className="font-mono text-sm font-bold text-copper">{formatKoboAsNGN(breakdown.organiserPayoutKobo)}</span>
+              <span className="font-sans text-[11px] text-copper/80 block pt-0.5">100% of ticket price</span>
             </div>
           </div>
         </div>
       </section>
 
       {/* ── How splits work ── */}
-      <section className="border border-border bg-card">
+      <section className="border border-border bg-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-2">
           <Receipt className="size-4 text-copper" />
-          <h2 className="font-sans text-[10px] font-semibold uppercase tracking-[0.25em] text-foreground">
-            How Payouts & Fee Breakdown Work
+          <h2 className="font-sans text-xs font-bold uppercase tracking-wider text-foreground">
+            How Payouts &amp; Fees Work
           </h2>
         </div>
         <div className="px-6 py-6 space-y-4">
-          <div className="grid grid-cols-1 gap-3 font-mono text-[11px] text-muted-foreground">
+          <div className="grid grid-cols-1 gap-3 font-sans text-xs text-muted-foreground">
             {[
-              { step: '01', text: 'Guest previews ticket fee and processing fees before paying.' },
-              { step: '02', text: `Crenelle adds a ${platformPercent}% platform fee (capped at ₦10,000 per checkout) plus Paystack gateway processing charges to the buyer total.` },
-              { step: '03', text: 'Total buyer price is rounded UP to the nearest ₦10 to avoid decimal numbers for bank transfers.' },
-              { step: '04', text: 'You receive 100% of your set ticket price direct to your bank account.' },
-              { step: '05', text: 'Paystack settles funds to your bank account on the next business day (T+1).' },
+              { step: '01', text: 'Guests see the exact ticket price plus processing fees before they pay.' },
+              { step: '02', text: `Crenelle adds a ${platformPercent}% platform fee (capped at ₦10,000 per order) plus Paystack card/transfer charges to the buyer's total.` },
+              { step: '03', text: 'The buyer total is rounded up to the nearest ₦10 so bank transfers have clean amounts.' },
+              { step: '04', text: 'You keep 100% of the ticket price you set — paid directly into your bank account.' },
+              { step: '05', text: 'Paystack settles funds into your connected bank account on the next business day.' },
             ].map(({ step, text }) => (
-              <div key={step} className="flex items-start gap-4">
-                <span className="text-copper shrink-0 font-bold">{step}</span>
+              <div key={step} className="flex items-start gap-3">
+                <span className="font-mono text-copper shrink-0 font-bold">{step}</span>
                 <span className="leading-relaxed">{text}</span>
               </div>
             ))}
           </div>
 
-          <div className="p-3.5 border border-border/40 bg-muted/30 rounded-xl">
-            <p className="font-mono text-[11px] text-muted-foreground uppercase tracking-wide font-medium">
-              Sample Breakdown ({formatKoboAsNGN(breakdown.ticketFeeKobo)} Ticket): Buyer Pays = {formatKoboAsNGN(breakdown.totalAmountKobo)} (includes {formatKoboAsNGN(breakdown.crenelleChargeKobo)} processing fee & gateway charges) · You Receive = {formatKoboAsNGN(breakdown.organiserPayoutKobo)} (100%)
+          <div className="p-4 border border-border/40 bg-muted/30 rounded-xl">
+            <p className="font-sans text-xs text-muted-foreground leading-relaxed">
+              Example ({formatKoboAsNGN(breakdown.ticketFeeKobo)} ticket): Buyer pays <span className="font-semibold text-foreground">{formatKoboAsNGN(breakdown.totalAmountKobo)}</span> · You receive <span className="font-semibold text-copper">{formatKoboAsNGN(breakdown.organiserPayoutKobo)}</span> (100%).
             </p>
           </div>
         </div>
