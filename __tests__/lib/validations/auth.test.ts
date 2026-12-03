@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { signupSchema, loginSchema } from '@/lib/validations/auth'
+import { signupSchema, loginSchema, formatAuthError } from '@/lib/validations/auth'
 
 // ── signupSchema ────────────────────────────────────────────────────────────
 
@@ -113,5 +113,23 @@ describe('loginSchema', () => {
   it('rejects missing password', () => {
     const result = loginSchema.safeParse({ email: 'user@example.com' })
     expect(result.success).toBe(false)
+  })
+})
+
+describe('formatAuthError', () => {
+  it('translates internal Zod validation codes to friendly plain-English messages', () => {
+    expect(formatAuthError('INVALID_EMAIL_ADDRESS')).toBe('Please enter a valid email address.')
+    expect(formatAuthError('PASSWORD_MIN_8_CHARACTERS')).toBe('Password must be at least 8 characters long.')
+    expect(formatAuthError('PASSWORD_NEED_UPPERCASE')).toContain('uppercase')
+    expect(formatAuthError('PASSWORD_NEED_LOWERCASE')).toContain('lowercase')
+    expect(formatAuthError('PASSWORD_NEED_NUMBER')).toContain('number')
+    expect(formatAuthError('PASSWORD_NEED_SPECIAL_CHARACTER')).toContain('special character')
+    expect(formatAuthError('PASSWORDS_DO_NOT_MATCH')).toContain('do not match')
+    expect(formatAuthError('PASSWORD_REQUIRED')).toBe('Please enter your password.')
+    expect(formatAuthError('VALIDATION_FAILED')).toContain('check your details')
+  })
+
+  it('passes through unknown or already-humanized error messages unchanged', () => {
+    expect(formatAuthError('Invalid email or password.')).toBe('Invalid email or password.')
   })
 })

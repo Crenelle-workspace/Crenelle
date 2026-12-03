@@ -169,6 +169,7 @@ export async function GET(request: NextRequest) {
         p_channel:                 txn.channel,
         p_paid_at:                 txn.paid_at ?? new Date().toISOString(),
         p_amount_kobo:             txn.amount,
+        p_paystack_fee_kobo:       typeof txn.fees === 'number' ? txn.fees : null,
       })
 
       if (rpcError) {

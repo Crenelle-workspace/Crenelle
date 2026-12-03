@@ -8,6 +8,7 @@ import PrivacyPolicyPage from "@/app/privacy/page";
 import TermsPage from "@/app/terms/page";
 import { PricingCalculator } from "@/components/pricing/pricing-calculator";
 import { FaqClient } from "@/components/faq/faq-client";
+import { ProPackCard } from "@/components/capacity/pro-pack-card";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 
@@ -41,37 +42,46 @@ describe("Marketing & Trust Pages", () => {
       render(<AboutPage />);
       expect(screen.getByText("Born in Lagos out of real hosting frustration.")).toBeDefined();
       expect(screen.getByText("The Founders")).toBeDefined();
+      expect(screen.getByText("How Crenelle Is Built to Scale With You")).toBeDefined();
+      expect(screen.getByText(/Professional Event Pack · Coming Soon/i)).toBeDefined();
     });
   });
 
   describe("Pricing Page (/pricing)", () => {
     it("exports proper metadata and title", () => {
       expect(pricingMetadata.title).toContain("Pricing");
-      expect(pricingMetadata.description).toContain("3% flat fee");
+      expect(pricingMetadata.description).toContain("3% platform fee");
+      expect(pricingMetadata.description).toContain("100 guests");
     });
 
-    it("renders all three pricing tiers and feature table", () => {
+    it("renders all three event modes, comparison table, and Professional Event Pack teaser", () => {
       render(<PricingPage />);
-      expect(screen.getByText("Free & Community")).toBeDefined();
-      expect(screen.getByText("Paid Events")).toBeDefined();
-      expect(screen.getByText("Enterprise & Scale")).toBeDefined();
-      expect(screen.getByText("Compare Plan Features")).toBeDefined();
+      expect(screen.getAllByText("Free Events").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Paid Events").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Mixed Events").length).toBeGreaterThan(0);
+      expect(screen.getByText("One Simple Pricing Engine")).toBeDefined();
+      expect(screen.getByText("Professional Event Pack")).toBeDefined();
+      expect(screen.getByText(/Optional Add-On · Coming Soon/i)).toBeDefined();
+      expect(screen.getByText("₦20,000")).toBeDefined();
+      expect(screen.getByText("White-label registration pages and QR passes")).toBeDefined();
+      expect(screen.getByText(/Running a large self-service event/i)).toBeDefined();
     });
   });
 
   describe("PricingCalculator Component", () => {
-    it("calculates NGN earnings with 3% platform fee", () => {
+    it("calculates NGN earnings with 3% platform fee matching checkout", () => {
       render(<PricingCalculator />);
-      expect(screen.getByText("Earnings Calculator")).toBeDefined();
-      expect(screen.getByText("Estimated Net Payout")).toBeDefined();
-      expect(screen.getByText("Crenelle Platform Fee (3%)")).toBeDefined();
+      expect(screen.getByText("Event Pricing & Payout Calculator")).toBeDefined();
+      expect(screen.getByText("Your Net Payout (100% of Ticket Value)")).toBeDefined();
+      expect(screen.getByText("₦10,580")).toBeDefined();
     });
 
-    it("switches currency between NGN and USD", () => {
+    it("switches between Paid, Free, and Mixed modes", () => {
       render(<PricingCalculator />);
-      const usdButton = screen.getByRole("button", { name: "USD ($)" });
-      fireEvent.click(usdButton);
-      expect(screen.getByText("Ticket Price (USD)")).toBeDefined();
+      const freeButton = screen.getByRole("button", { name: "Free" });
+      fireEvent.click(freeButton);
+      expect(screen.getByText("Total Event Capacity Cost")).toBeDefined();
+      expect(screen.getByText("100 seats (₦0)")).toBeDefined();
     });
   });
 
@@ -92,13 +102,18 @@ describe("Marketing & Trust Pages", () => {
       expect(screen.getByText("What is Crenelle's refund policy?")).toBeDefined();
     });
 
-    it("filters questions by category pill and searches reports", () => {
+    it("filters questions by category pill and searches reports and pro pack", () => {
       render(<FaqClient />);
       const searchInput = screen.getByPlaceholderText(/Search questions/i);
       fireEvent.change(searchInput, { target: { value: "reports" } });
 
       expect(
         screen.getByText("Can I download post-event reports and export attendee data?")
+      ).toBeDefined();
+
+      fireEvent.change(searchInput, { target: { value: "Professional Event Pack" } });
+      expect(
+        screen.getByText("What is the Professional Event Pack and when is it available?")
       ).toBeDefined();
     });
   });
@@ -127,6 +142,24 @@ describe("Marketing & Trust Pages", () => {
 
       render(<TermsPage />);
       expect(screen.getAllByText(/Crenelle Technological Solutions Limited/).length).toBeGreaterThan(0);
+      expect(screen.getByText(/platform fee of 3%/i)).toBeDefined();
+      expect(screen.getByText(/capped at ₦10,000 per checkout/i)).toBeDefined();
+    });
+  });
+
+  describe("Dashboard ProPackCard", () => {
+    it("renders Crenelle Core status and Professional Event Pack Coming Soon teaser by default", () => {
+      render(<ProPackCard entitlement="core" eventName="Lagos Design Week" />);
+      expect(screen.getByText("ALL CORE INCLUDED")).toBeDefined();
+      expect(screen.getByText("Professional Event Pack")).toBeDefined();
+      expect(screen.getByText(/Coming Soon · ₦20,000\/event/)).toBeDefined();
+      expect(screen.getByText("Join Early Access")).toBeDefined();
+    });
+
+    it("renders active badge when event has pro_event_pack entitlement", () => {
+      render(<ProPackCard entitlement="pro_event_pack" eventName="VIP Gala" />);
+      expect(screen.getByText(/PRO_EVENT_PACK/)).toBeDefined();
+      expect(screen.getByText("ACTIVE")).toBeDefined();
     });
   });
 });

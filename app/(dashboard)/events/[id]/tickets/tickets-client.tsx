@@ -433,12 +433,12 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
               </Button>
             ) : (
               <div className="flex items-center gap-2">
-                <ReadOnlyPill label="TICKETS // READ-ONLY" />
+                <ReadOnlyPill label="View only" />
                 <Button
                   variant="outline"
                   disabled
-                  className="gap-2 h-10 px-5 text-xs font-bold shrink-0 rounded-full cursor-not-allowed opacity-60 select-none"
-                  title="Ticket tiers are configured exclusively by the event organizer"
+                  className="gap-2 h-10 px-5 text-xs font-bold shrink-0 rounded-full cursor-not-allowed opacity-60"
+                  title="Ticket tiers can only be edited by the event owner"
                 >
                   <Lock className="h-3.5 w-3.5 text-copper" />
                   Add Tier (Restricted)
@@ -448,7 +448,7 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
           </div>
 
       {/* Controls & Display Options Bar */}
-      {!loading && tiers.length > 0 && (
+      {!loading && tiers.length >= 4 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-border/20">
           {/* Filter Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -596,7 +596,7 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
         {/* 1. 2-COLUMN GRID VIEW (MOBILE OPTIMIZED) */}
         if (viewMode === 'grid') {
           return (
-            <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 select-none">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {filteredTiers.map((tier) => {
                 const hasLimit = tier.capacity !== null
                 const capValue = tier.capacity ?? 0
@@ -605,46 +605,48 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
                 return (
                   <div
                     key={tier.id}
-                    className="border border-border/40 bg-card/40 backdrop-blur-md rounded-2xl p-3.5 sm:p-6 flex flex-col justify-between hover:border-copper/40 transition-all duration-300 relative group shadow-xs"
+                    className="border border-border/40 bg-card/40 backdrop-blur-md rounded-2xl p-4 sm:p-6 flex flex-col justify-between hover:border-copper/40 transition-all duration-300 relative group shadow-xs"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-1.5 mb-2 sm:mb-4">
-                        <span className="font-mono text-[8px] sm:text-[9px] font-bold uppercase tracking-wider bg-stone-500/10 border border-border/30 text-muted-foreground px-2 sm:px-2.5 py-0.5 rounded-full inline-block">
-                          {tier.is_public ? 'PUBLIC' : 'PRIVATE'}
+                        <span className="font-sans text-[10px] font-semibold uppercase tracking-wider bg-stone-500/10 border border-border/30 text-muted-foreground px-2.5 py-0.5 rounded-full inline-block">
+                          {tier.is_public ? 'Public' : 'Private'}
                         </span>
                         
                         {canEdit && (
-                          <div className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-1 opacity-75 group-hover:opacity-100 transition-opacity">
                             <button
                               onClick={() => setEditTier(tier)}
-                              className="p-1 text-muted-foreground hover:text-foreground hover:bg-foreground/5 rounded cursor-pointer"
+                              className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-foreground/5 rounded-full cursor-pointer"
                               title="Edit Tier"
+                              aria-label={`Edit ${tier.name}`}
                             >
-                              <Pencil className="h-3 w-3" />
+                              <Pencil className="h-3.5 w-3.5" />
                             </button>
                             <button
                               onClick={() => setDeleteTarget(tier)}
-                              className="p-1 text-denied/60 hover:text-denied hover:bg-denied/5 rounded cursor-pointer"
+                              className="p-1.5 text-red-600/80 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 rounded-full cursor-pointer"
                               title="Delete Tier"
+                              aria-label={`Delete ${tier.name}`}
                             >
-                              <X className="h-3 w-3" />
+                              <X className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         )}
                       </div>
 
-                      <h3 className="font-display text-base sm:text-2xl uppercase text-foreground leading-tight truncate">
+                      <h3 className="font-display text-lg sm:text-2xl uppercase text-foreground leading-tight truncate">
                         {tier.name}
                       </h3>
 
-                      <p className="font-mono text-sm sm:text-xl font-black text-copper mt-1">
+                      <p className="font-mono text-base sm:text-xl font-black text-copper mt-1">
                         {tier.price === 0 ? 'FREE' : `₦${Math.ceil(tier.price / 100).toLocaleString('en-NG')}`}
                       </p>
 
-                      <div className="mt-3 sm:mt-6">
-                        <div className="flex justify-between font-mono text-[8px] sm:text-[10px] uppercase font-bold text-muted-foreground/75 mb-1 tracking-wider">
-                          <span>ALLOCATED</span>
-                          <span>{tier.allocatedCount} / {hasLimit ? capValue : '∞'}</span>
+                      <div className="mt-4 sm:mt-6">
+                        <div className="flex justify-between font-sans text-xs font-medium text-muted-foreground mb-1">
+                          <span>Taken</span>
+                          <span>{tier.allocatedCount} / {hasLimit ? capValue : 'Unlimited'}</span>
                         </div>
                         {hasLimit ? (
                           <div className="w-full h-1 sm:h-1.5 bg-stone-200/50 dark:bg-stone-900 rounded-full overflow-hidden">
@@ -755,10 +757,10 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
 
                     {/* Allocation statistics */}
                     <div className="mt-6">
-                      <div className="flex justify-between font-mono text-[10px] uppercase font-bold text-muted-foreground/75 mb-1.5 tracking-wider">
-                        <span>ALLOCATED TICKETS</span>
+                      <div className="flex justify-between font-sans text-xs font-medium text-muted-foreground mb-1.5">
+                        <span>Tickets Taken</span>
                         <span>
-                          {tier.allocatedCount} / {hasLimit ? capValue : '∞'}
+                          {tier.allocatedCount} / {hasLimit ? capValue : 'Unlimited'}
                         </span>
                       </div>
                       {hasLimit ? (
@@ -778,11 +780,11 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
 
                   {/* Edit/Delete controls */}
                   {canEdit && (
-                    <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-foreground/5 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-foreground/5 opacity-75 group-hover:opacity-100 transition-opacity">
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-9 w-9 text-foreground/40 hover:text-foreground hover:bg-foreground/5 border border-foreground/10"
+                        className="h-9 w-9 text-foreground/60 hover:text-foreground hover:bg-foreground/5 border border-foreground/10 cursor-pointer"
                         onClick={() => setEditTier(tier)}
                         aria-label={`Edit ${tier.name}`}
                       >
@@ -791,7 +793,7 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-9 w-9 text-denied/50 hover:text-denied hover:bg-denied/5 border border-denied/10"
+                        className="h-9 w-9 text-red-600/80 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 border border-red-500/20 cursor-pointer"
                         onClick={() => setDeleteTarget(tier)}
                         aria-label={`Delete ${tier.name}`}
                       >
@@ -829,12 +831,12 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
               </Button>
             ) : (
               <div className="flex items-center gap-2">
-                <ReadOnlyPill label="COUPONS // READ-ONLY" />
+                <ReadOnlyPill label="View only" />
                 <Button
                   variant="outline"
                   disabled
-                  className="gap-2 h-10 px-5 text-xs font-bold shrink-0 rounded-full cursor-not-allowed opacity-60 select-none"
-                  title="Coupon codes are configured exclusively by the event organizer"
+                  className="gap-2 h-10 px-5 text-xs font-bold shrink-0 rounded-full cursor-not-allowed opacity-60"
+                  title="Discount codes can only be edited by the event owner"
                 >
                   <Lock className="h-3.5 w-3.5 text-copper" />
                   Create Coupon (Restricted)
@@ -1036,12 +1038,12 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="DELETE_TICKET_TIER"
-        description="THIS_ACTION_IS_IRREVERSIBLE"
+        title="Delete Ticket Tier"
+        description="This action cannot be undone."
         subject={deleteTarget?.name}
-        subjectLabel="TICKET_TIER"
-        body="Deleting this tier will hide it from future ticket sales and public registration forms. Existing tickets inside this tier will remain active and valid."
-        confirmLabel="DELETE_TICKET_TIER"
+        subjectLabel="Ticket Tier"
+        body="Deleting this tier hides it from future ticket sales and public sign-ups. Existing tickets for this tier remain valid."
+        confirmLabel="Delete Tier"
         isPending={isDeleting}
         onConfirm={handleDelete}
       />
@@ -1093,12 +1095,12 @@ export default function TicketsPageClient({ canEdit }: { canEdit: boolean }) {
       <ConfirmDialog
         open={!!deleteCouponTarget}
         onOpenChange={(open) => !open && setDeleteCouponTarget(null)}
-        title="DELETE_COUPON_CODE"
-        description="THIS_ACTION_IS_IRREVERSIBLE"
+        title="Delete Coupon Code"
+        description="This action cannot be undone."
         subject={deleteCouponTarget?.code}
-        subjectLabel="COUPON_CODE"
-        body="Deleting this coupon will prevent any further redemptions at checkout. Existing registrations and payments made with this coupon will not be affected."
-        confirmLabel="DELETE_COUPON"
+        subjectLabel="Coupon Code"
+        body="Deleting this code stops it from working for new orders. Existing registrations and payments made with this coupon will not be affected."
+        confirmLabel="Delete Coupon"
         isPending={isDeletingCoupon}
         onConfirm={handleDeleteCoupon}
       />
@@ -1133,11 +1135,11 @@ function TierForm({
       <input type="hidden" name="has_capacity" value={hasCap ? 'true' : 'false'} />
 
       {priceValue > 0 && !hasSubaccount && (
-        <div className="flex items-start gap-2.5 p-3.5 border border-amber-500/20 bg-amber-500/5 text-amber-600 font-mono text-[10px] uppercase tracking-wide leading-relaxed">
-          <AlertCircle className="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
+        <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/5 text-amber-700 dark:text-amber-300 font-sans text-xs leading-relaxed">
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
           <div>
-            <span className="font-bold">Warning:</span> You haven&apos;t connected a bank account. Guests cannot buy paid tickets until a payout account is linked in settings.
-            <a href="/settings/payments" target="_blank" rel="noopener noreferrer" className="block text-copper underline mt-1 hover:text-copper/80">Connect bank account →</a>
+            <span className="font-bold">Bank account needed:</span> Connect a payout bank account in settings before guests can buy paid tickets.
+            <a href="/settings/payments" target="_blank" rel="noopener noreferrer" className="block text-copper font-semibold underline mt-1 hover:text-copper/80">Connect bank account →</a>
           </div>
         </div>
       )}
@@ -1154,7 +1156,7 @@ function TierForm({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex flex-col gap-2">
           <label htmlFor={`${prefix}-t-price`} className={labelCls}>Price (₦) *</label>
           <input
@@ -1272,6 +1274,16 @@ function CouponForm({
   const [discountValue, setDiscountValue] = useState<number>(
     defaultValues?.discountValue ?? 20
   )
+  const [customPercentText, setCustomPercentText] = useState<string>(() => {
+    const val = defaultValues?.discountValue ?? 20
+    return defaultValues?.discountType === 'percent' && ![10, 25, 50, 100].includes(val)
+      ? String(val)
+      : ''
+  })
+  const [isCustomPercent, setIsCustomPercent] = useState<boolean>(() => {
+    const val = defaultValues?.discountValue ?? 20
+    return (defaultValues?.discountType ?? 'percent') === 'percent' && ![10, 25, 50, 100].includes(val)
+  })
   const [hasCap, setHasCap] = useState(!!defaultValues?.maxUses)
   const [maxUses, setMaxUses] = useState<number>(defaultValues?.maxUses ?? 50)
   const [hasExpiry, setHasExpiry] = useState(
@@ -1327,7 +1339,7 @@ function CouponForm({
           required
           className={`${fieldCls} uppercase font-mono tracking-wider`}
         />
-        <span className={hintCls}>Attendees will enter this code at checkout (case-insensitive)</span>
+        <span className={hintCls}>Guests type this code during sign-up or checkout</span>
       </div>
 
       {/* Discount Type */}
@@ -1343,6 +1355,8 @@ function CouponForm({
             setDiscountType(nextType)
             if (nextType === 'percent' && discountValue > 100) {
               setDiscountValue(20)
+              setIsCustomPercent(false)
+              setCustomPercentText('')
             }
           }}
           className={fieldCls}
@@ -1355,18 +1369,22 @@ function CouponForm({
       {/* Discount Value */}
       {discountType === 'percent' ? (
         <div className="flex flex-col gap-2">
-          <label className={labelCls}>Discount (%) *</label>
+          <label htmlFor={`${prefix}-val`} className={labelCls}>Discount (%) *</label>
           {/* Quick-select presets */}
           <div className="grid grid-cols-5 gap-2">
             {[10, 25, 50, 100].map((preset) => {
-              const active = discountValue === preset
+              const active = !isCustomPercent && discountValue === preset
               return (
                 <button
                   key={preset}
                   type="button"
-                  onClick={() => setDiscountValue(preset)}
+                  onClick={() => {
+                    setIsCustomPercent(false)
+                    setCustomPercentText('')
+                    setDiscountValue(preset)
+                  }}
                   className={[
-                    'h-10 rounded-xl text-xs font-bold font-mono border transition-all duration-150',
+                    'h-10 rounded-xl text-xs font-bold font-mono border transition-all duration-150 cursor-pointer',
                     active
                       ? 'bg-copper text-white border-copper shadow-sm scale-[1.03]'
                       : 'bg-card/40 text-foreground/70 border-border/40 hover:border-copper/50 hover:text-copper hover:bg-copper/5',
@@ -1380,13 +1398,17 @@ function CouponForm({
             <button
               type="button"
               onClick={() => {
+                setIsCustomPercent(true)
                 if ([10, 25, 50, 100].includes(discountValue)) {
-                  setDiscountValue(0)
+                  setCustomPercentText('')
+                  setDiscountValue(15)
+                } else {
+                  setCustomPercentText(discountValue > 0 ? String(discountValue) : '')
                 }
               }}
               className={[
-                'h-10 rounded-xl text-xs font-bold font-mono border transition-all duration-150',
-                ![10, 25, 50, 100].includes(discountValue)
+                'h-10 rounded-xl text-xs font-bold font-mono border transition-all duration-150 cursor-pointer',
+                isCustomPercent
                   ? 'bg-copper text-white border-copper shadow-sm scale-[1.03]'
                   : 'bg-card/40 text-foreground/70 border-border/40 hover:border-copper/50 hover:text-copper hover:bg-copper/5',
               ].join(' ')}
@@ -1394,21 +1416,24 @@ function CouponForm({
               Custom
             </button>
           </div>
-          {/* Show custom input when no preset is active */}
-          {![10, 25, 50, 100].includes(discountValue) && (
+          {/* Show custom input when Custom is selected */}
+          {isCustomPercent && (
             <input
               id={`${prefix}-val`}
               type="number"
               min="1"
               max="100"
               step="1"
-              value={discountValue || ''}
+              value={customPercentText}
               onChange={(e) => {
-                const v = Math.min(100, Math.max(1, Number(e.target.value) || 0))
-                setDiscountValue(v)
+                const raw = e.target.value
+                setCustomPercentText(raw)
+                const parsed = parseInt(raw, 10)
+                if (!Number.isNaN(parsed)) {
+                  setDiscountValue(Math.min(100, Math.max(1, parsed)))
+                }
               }}
               required
-              autoFocus
               className={fieldCls}
               placeholder="Enter % e.g. 15"
             />

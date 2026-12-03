@@ -234,7 +234,7 @@ export function EventsDashboardClient({
         <div className="rounded-2xl border border-border/50 bg-card/45 backdrop-blur-md p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-              Live Rooms
+              Live Now
             </span>
             {summaryMetrics.liveCount > 0 ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
@@ -652,7 +652,7 @@ export function EventsDashboardClient({
                         <Link
                           href={
                             isLive
-                              ? `/events/${event.id}/live`
+                              ? `/events/${event.id}/dashboard`
                               : `/events/${event.id}/scanner-links`
                           }
                           className="font-sans text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1"
@@ -661,7 +661,7 @@ export function EventsDashboardClient({
                             <>
                               <Activity className="size-3 text-emerald-600 dark:text-emerald-400" />
                               <span className="text-emerald-600 dark:text-emerald-400">
-                                Live Room
+                                Live Check-In
                               </span>
                             </>
                           ) : (
@@ -703,7 +703,7 @@ export function EventsDashboardClient({
                     : event.status === "published"
                       ? "PUBLISHED"
                       : event.status === "ended"
-                        ? "CLOSED"
+                        ? "ENDED"
                         : "DRAFT";
 
                 const isLive = event.status === "live";

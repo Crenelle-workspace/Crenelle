@@ -22,6 +22,7 @@ vi.mock('@/lib/whatsapp', () => ({
 import {
   addAttendee,
   addMultipleAttendees,
+  updateAttendee,
   cancelAttendeeInvitation,
   updateAttendeeTicketTier,
   resendAttendeePass,
@@ -422,5 +423,162 @@ describe('resendAttendeePass', () => {
       warning: 'A pass was just sent to this guest. Please wait 15 seconds before requesting another.',
     })
     expect(mockSendEmail).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('attendees.ts orphan cleanup & invitation error surfacing', () => {
+  it('deletes newly inserted attendee row when invitation insert fails', async () => {
+    const attendeeDeleteEq = vi.fn().mockResolvedValue({ error: null })
+    mockCreateClient.mockResolvedValue({
+      rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+      from: vi.fn((table: string) => {
+        if (table === 'attendees') {
+          return {
+            insert: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: { id: 'att-orphan' }, error: null }),
+            delete: vi.fn().mockReturnValue({ eq: attendeeDeleteEq }),
+          }
+        }
+        if (table === 'invitations') {
+          return {
+            insert: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: null, error: { message: 'inv_failed' } }),
+          }
+        }
+        return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() }
+      }),
+    })
+
+    const result = await addAttendee('event-1', makeFormData({ name: 'Bob', email: 'bob@x.com' }))
+    expect(result).toEqual({ error: 'inv_failed' })
+    expect(attendeeDeleteEq).toHaveBeenCalledWith('id', 'att-orphan')
+  })
+
+  it('surfaces invitation update error in updateAttendee instead of silently ignoring it', async () => {
+    mockCreateClient.mockResolvedValue({
+      rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+      from: vi.fn((table: string) => {
+        if (table === 'attendees') {
+          return {
+            update: vi.fn().mockReturnValue({
+              eq: vi.fn().mockResolvedValue({ error: null }),
+            }),
+          }
+        }
+        if (table === 'invitations') {
+          return {
+            update: vi.fn().mockReturnValue({
+              eq: vi.fn().mockResolvedValue({ error: { message: 'tier_capacity_exceeded' } }),
+            }),
+          }
+        }
+        return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() }
+      }),
+    })
+
+    const result = await updateAttendee(
+      'att-1',
+      'event-1',
+      makeFormData({ name: 'Bob', party_size: '3' })
+    )
+    expect(result).toEqual({ error: 'tier_capacity_exceeded' })
+  })
+
+  it('returns structured FREE_SEAT_ALLOWANCE_EXCEEDED before importing any rows in addMultipleAttendees when batch exceeds remaining seats', async () => {
+    const attendeeInsert = vi.fn()
+    mockCreateClient.mockResolvedValue({
+      rpc: vi.fn().mockResolvedValue({
+        data: {
+          event_id: 'event-1',
+          pricing_version: 'v2_2026',
+          total_access_seats: 99,
+          paid_access_seats: 0,
+          free_access_seats: 99,
+          included_free_seats: 100,
+          purchased_free_seats: 0,
+          total_free_allowance: 100,
+          remaining_free_seats: 1,
+          is_unlimited: false,
+          block_size: 100,
+          block_price_kobo: 500_000,
+          currency: 'NGN',
+        },
+        error: null,
+      }),
+      from: vi.fn((table: string) => {
+        if (table === 'attendees') {
+          return { insert: attendeeInsert }
+        }
+        return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() }
+      }),
+    })
+
+    const result = await addMultipleAttendees('event-1', 'a@x.com\nb@x.com\nc@x.com', 1)
+    expect(result).toMatchObject({
+      code: 'FREE_SEAT_ALLOWANCE_EXCEEDED',
+      requiredSeats: 3,
+      remainingFreeSeats: 1,
+      blocksNeeded: 1,
+    })
+    expect(attendeeInsert).not.toHaveBeenCalled()
+  })
+
+  it('returns structured FREE_SEAT_ALLOWANCE_EXCEEDED and cleans up orphan attendee when addAttendee hits DB trigger', async () => {
+    const attendeeDeleteEq = vi.fn().mockResolvedValue({ error: null })
+    mockCreateClient.mockResolvedValue({
+      rpc: vi.fn().mockResolvedValue({
+        data: {
+          event_id: 'event-1',
+          pricing_version: 'v2_2026',
+          total_access_seats: 100,
+          paid_access_seats: 0,
+          free_access_seats: 100,
+          included_free_seats: 100,
+          purchased_free_seats: 0,
+          total_free_allowance: 100,
+          remaining_free_seats: 0,
+          is_unlimited: false,
+          block_size: 100,
+          block_price_kobo: 500_000,
+          currency: 'NGN',
+        },
+        error: null,
+      }),
+      from: vi.fn((table: string) => {
+        if (table === 'attendees') {
+          return {
+            insert: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: { id: 'att-over' }, error: null }),
+            delete: vi.fn().mockReturnValue({ eq: attendeeDeleteEq }),
+          }
+        }
+        if (table === 'invitations') {
+          return {
+            insert: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({
+              data: null,
+              error: { message: 'free_seat_allowance_exceeded' },
+            }),
+          }
+        }
+        return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() }
+      }),
+    })
+
+    const result = await addAttendee(
+      'event-1',
+      makeFormData({ name: 'Overflow Guest', email: 'over@x.com', party_size: '2' })
+    )
+    expect(attendeeDeleteEq).toHaveBeenCalledWith('id', 'att-over')
+    expect(result).toMatchObject({
+      code: 'FREE_SEAT_ALLOWANCE_EXCEEDED',
+      requiredSeats: 2,
+      remainingFreeSeats: 0,
+      blocksNeeded: 1,
+    })
   })
 })

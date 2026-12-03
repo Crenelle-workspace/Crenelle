@@ -24,21 +24,28 @@ const FAQ_DATA: FaqItem[] = [
     category: "Tickets & Pricing",
     question: "How much does Crenelle cost to use?",
     answer:
-      "Crenelle is 100% free for free and RSVP events — including unlimited guests, QR passes, email invitations, reminders, and browser scanner links. For paid ticket sales, we charge a simple 3% platform commission per ticket plus standard Paystack processing. There are no monthly subscription fees, setup costs, or contracts.",
+      "Every event includes your first 100 confirmed free access seats at ₦0, plus QR passes, browser scanning, team access, reminders, and reporting. For larger free events, additional blocks of 100 seats cost ₦5,000. For paid tickets, Crenelle charges a 3% platform fee (capped at ₦10,000 per checkout) plus standard Paystack processing. Mixed events automatically combine both rules.",
   },
   {
     id: "pricing-processing-fee",
     category: "Tickets & Pricing",
     question: "Who pays the payment processing fee?",
     answer:
-      "Payment processing is powered directly by Paystack. Depending on your configuration, Paystack fees can be absorbed by the organizer or passed on transparently at checkout. You see the exact gross volume and net payout breakdown directly in your event financial dashboard.",
+      "Payment processing is powered by Paystack (1.5% + ₦100, waived below ₦2,500 and capped at ₦2,000). By default, the ticket buyer pays the checkout fee (3% Crenelle fee + Paystack processing) on top of the discounted ticket price so you receive 100% of your ticket value.",
   },
   {
     id: "pricing-free-limits",
     category: "Tickets & Pricing",
     question: "Is there a limit on how many free guests I can register?",
     answer:
-      "No. There are no artificial attendee limits on free events. Whether you are hosting an intimate 20-person salon or a 1,000-person community meetup, you can issue passes and scan everyone at the door for free.",
+      "Your first 100 confirmed access seats (counting party size, accepted registrations, 100%-coupon tickets, and confirmed manual invitations) are free. Beyond 100 complimentary seats, you can purchase additional blocks of 100 seats for ₦5,000 instantly from your event dashboard. Cancelling an unused invitation releases its seats back into your event allowance immediately.",
+  },
+  {
+    id: "pricing-pro-event-pack",
+    category: "Tickets & Pricing",
+    question: "What is the Professional Event Pack and when is it available?",
+    answer:
+      "Every event on Crenelle already includes all Core capabilities (QR passes, browser scanner links, custom questions, coupons, waitlists, co-host roles, and PDF/CSV reports) with no subscription. The optional Professional Event Pack (planned at ₦20,000 per event) is coming soon and will add white-label registration and tickets, removal of Crenelle branding, custom domains, verified custom email sending domains, scheduled and segmented campaigns, extended audit retention, and priority event-day support — without removing any existing Core feature.",
   },
 
   // ── Category: Payouts & Banking ──
@@ -47,7 +54,7 @@ const FAQ_DATA: FaqItem[] = [
     category: "Payouts & Banking",
     question: "When and how do I receive ticket payouts?",
     answer:
-      "Ticket revenues are settled directly into your connected bank account via Paystack's automated settlement infrastructure. In Nigeria (NGN), Paystack settles on a standard T+1 schedule (the next business day). For other currencies and international accounts, settlement follows Paystack's standard regional schedule.",
+      "Ticket revenues are settled directly into your connected Nigerian bank account via Paystack on a standard T+1 schedule (the next business day). Before publishing a paid event, you must verify your payout bank account in Settings > Payments.",
   },
   {
     id: "payouts-bank-connect",
@@ -59,9 +66,9 @@ const FAQ_DATA: FaqItem[] = [
   {
     id: "payouts-currencies",
     category: "Payouts & Banking",
-    question: "Which currencies and countries are supported?",
+    question: "Which currencies are currently supported?",
     answer:
-      "Through Paystack integration, Crenelle supports payments and settlements in Nigerian Naira (NGN), US Dollar (USD), Ghanaian Cedi (GHS), Kenyan Shilling (KES), and South African Rand (ZAR). Organizers across Africa and globally can sell tickets to local and international attendees.",
+      "Paid ticket checkout and direct bank settlements currently support Nigerian Naira (NGN) via Paystack. Additional currencies will only be added once dedicated currency-specific processing formulas and settlement flows are supported.",
   },
 
   // ── Category: Refunds & Cancellations ──
@@ -130,7 +137,7 @@ const FAQ_DATA: FaqItem[] = [
     category: "Guest Management & Invites",
     question: "Can I customize the email invitations with my brand?",
     answer:
-      "Yes. You can upload custom event cover banners, choose curated email color themes, and configure your organization's custom sender name and reply-to email address so invitations feel completely native to your brand.",
+      "Yes. Crenelle Core includes custom event cover banners, curated email color themes, custom sender display names, and reply-to addresses at no extra cost. Full white-label removal of Crenelle branding, organiser brand colours throughout, custom event domains, and verified custom email sending domains are coming in the optional Professional Event Pack (₦20,000 per event).",
   },
   {
     id: "guests-open-vs-closed",
@@ -336,9 +343,9 @@ export function FaqClient() {
             href="https://wa.me/2349014724115"
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-xs font-bold text-emerald-400 hover:bg-emerald-500/20 transition-colors shadow-sm"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors shadow-sm"
           >
-            <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
+            <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             WhatsApp
           </a>
         </div>

@@ -6,31 +6,33 @@ import {
   ShieldCheck,
   CreditCard,
   Building2,
+  Sparkles,
 } from "lucide-react";
 import { SiteHeader } from "@/components/landing/site-header";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { PricingCalculator } from "@/components/pricing/pricing-calculator";
+import { PRO_EVENT_PACK_FEATURES } from "@/lib/pricing";
 
 export const metadata: Metadata = {
-  title: "Pricing — Transparent & Simple Event Ticketing | Crenelle",
+  title: "Pricing — Simple Event Ticketing & Capacity | Crenelle",
   description:
-    "100% free for free events. 3% flat fee for paid tickets with instant Paystack direct bank settlement. No monthly subscriptions, no hidden charges.",
+    "Start free with up to 100 guests. Add 100 guest spaces for ₦5,000. Paid tickets are 3% platform fee (capped at ₦10,000) plus Paystack processing in NGN.",
 };
 
-const TIERS = [
+const EVENT_MODES = [
   {
-    name: "Free & Community",
+    name: "Free Events",
     price: "₦0",
-    period: "always free",
+    period: "first 100 confirmed seats",
     description:
-      "For meetups, private salons, community gatherings, and RSVP events that don't charge admission.",
+      "For private invites, weddings, meetups, community salons, and free RSVP events.",
     features: [
-      "Unlimited free events & RSVPs",
-      "Unique, scan-once QR passes",
-      "Instant 1-click browser scanner links",
-      "Email invitations & automated reminders",
-      "Guest approval & waitlist workflows",
-      "Executive PDF summary reports & CSV logs",
+      "First 100 confirmed access seats free",
+      "Add 100 extra seats for ₦5,000 from your dashboard",
+      "Unlimited events — no monthly subscription",
+      "Unique, scan-once QR entry passes",
+      "1-click browser scanner links (no app needed)",
+      "Invitations, reminders, waitlists & CSV/PDF reports",
     ],
     cta: "Start Free",
     href: "/signup",
@@ -39,54 +41,60 @@ const TIERS = [
   {
     name: "Paid Events",
     price: "3%",
-    period: "per paid ticket + processing",
+    period: "per paid ticket + Paystack processing",
     description:
-      "For conferences, concerts, exhibitions, workshops, and gatherings selling paid entry tickets.",
+      "For conferences, concerts, workshops, and ticketed experiences settled directly to your Nigerian bank.",
     features: [
-      "All Free features included",
-      "Direct Paystack bank settlement (T+1)",
-      "Multi-currency: NGN, USD, GHS, KES, ZAR",
-      "Multi-tier tickets & early-bird pricing",
-      "Capacity limits & automated sold-out stops",
-      "Full attendance & financial reports (PDF/CSV/Excel)",
-      "Dedicated co-host permissions",
+      "No setup fee or capacity block charge",
+      "Crenelle fee capped at ₦10,000 per checkout",
+      "Ticket buyer pays checkout fee by default",
+      "Direct NGN Paystack bank settlement (T+1)",
+      "Multi-tier tickets, coupons & capacity caps",
+      "Full attendance & financial reports (PDF/CSV)",
     ],
     cta: "Create Paid Event",
     href: "/signup",
     highlight: true,
   },
   {
-    name: "Enterprise & Scale",
-    price: "Custom",
-    period: "tailored volume rates",
+    name: "Mixed Events",
+    price: "Auto",
+    period: "combines both rules automatically",
     description:
-      "For multi-day festivals, university summits, institutions, and high-volume recurring events.",
+      "For events mixing paid ticket tiers with complimentary VIP, speaker, press, or 100%-coupon guests.",
     features: [
-      "All Paid Event features included",
-      "Volume-discounted commission rates",
-      "Dedicated on-site usher & technical support",
-      "Custom domain sender email profiles",
-      "Custom badge printing integrations",
-      "Dedicated account manager & priority support",
+      "Paid tickets (after discounts) attract 3% + processing",
+      "First 100 complimentary / ₦0 seats included free",
+      "Extra complimentary seats: ₦5,000 per 100 seats",
+      "Cancelling unused passes releases seats immediately",
+      "Co-host team roles (Viewer, Scanner Mgr, Co-Organiser)",
+      "All Crenelle Core features included at no extra cost",
     ],
-    cta: "Contact Team",
-    href: "mailto:support@crenelle.org?subject=Enterprise%20Inquiry%20-%20Crenelle",
+    cta: "Launch Mixed Event",
+    href: "/signup",
     highlight: false,
   },
 ];
 
 const COMPARISON_ROWS = [
-  { feature: "Free event registrations", free: "Unlimited", paid: "Unlimited", enterprise: "Unlimited" },
-  { feature: "Platform commission per ticket", free: "0%", paid: "3%", enterprise: "Volume Discount" },
-  { feature: "QR access passes", free: "Included", paid: "Included", enterprise: "Included" },
-  { feature: "Browser scanner links (no app required)", free: "Unlimited", paid: "Unlimited", enterprise: "Unlimited" },
-  { feature: "Email invites & reminders", free: "Included", paid: "Included", enterprise: "Included + Custom Sender" },
-  { feature: "Multi-currency Paystack settlements", free: "—", paid: "NGN, USD, GHS, KES, ZAR", enterprise: "All Supported" },
-  { feature: "Direct bank account payout", free: "—", paid: "Automatic (T+1)", enterprise: "Automatic + Custom Schedule" },
-  { feature: "Tiered tickets & capacity caps", free: "Single Tier", paid: "Unlimited Tiers", enterprise: "Unlimited Tiers" },
-  { feature: "Co-host team roles (Viewer/Scanner/Co-Organiser)", free: "Included", paid: "Included", enterprise: "Custom Permissions" },
-  { feature: "Executive PDF reports & CSV exports", free: "Included", paid: "Included", enterprise: "Custom Exports" },
-  { feature: "On-site gate support", free: "Self-serve", paid: "Self-serve & Support", enterprise: "Dedicated On-Site Team" },
+  { feature: "Included free / complimentary seats", free: "100 confirmed seats", paid: "100 complimentary seats", mixed: "100 complimentary seats" },
+  { feature: "Additional ₦0 capacity blocks", free: "₦5,000 / 100 seats", paid: "₦5,000 / 100 comp seats", mixed: "₦5,000 / 100 comp seats" },
+  { feature: "Paid-ticket platform fee", free: "—", paid: "3% (capped at ₦10,000)", mixed: "3% (capped at ₦10,000)" },
+  { feature: "Paystack processing fee (NGN)", free: "—", paid: "1.5% + ₦100 (cap ₦2,000)", mixed: "1.5% + ₦100 (cap ₦2,000)" },
+  { feature: "Direct Nigerian bank settlement", free: "—", paid: "Automatic (T+1, NGN)", mixed: "Automatic (T+1, NGN)" },
+  { feature: "QR access passes & browser scanner", free: "Included", paid: "Included", mixed: "Included" },
+  { feature: "Custom questions, waitlists & coupons", free: "Included", paid: "Included", mixed: "Included" },
+  { feature: "Co-host team roles", free: "Included", paid: "Included", mixed: "Included" },
+  { feature: "Email invites, reminders & exports", free: "Included", paid: "Included", mixed: "Included" },
+];
+
+const MANAGED_SERVICES = [
+  "On-site check-in staff & ushers",
+  "Hardware devices, printers & badge production",
+  "Dedicated event-day technical support",
+  "API access, SSO & contractual SLAs",
+  "Custom security or compliance reviews",
+  "High-volume negotiated commission rates",
 ];
 
 export default function PricingPage() {
@@ -105,22 +113,28 @@ export default function PricingPage() {
         {/* ── HERO SECTION ── */}
         <section className="max-w-4xl mx-auto text-center space-y-6 pt-4">
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-[1.08] text-foreground">
-            Simple, honest pricing.{" "}
+            Start free with up to{" "}
             <span className="text-transparent bg-clip-text bg-linear-to-r from-copper to-amber-400">
-              Zero hidden fees.
+              100 guests.
             </span>
           </h1>
 
           <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Free for free events. When you sell paid tickets, we take a simple 3% platform commission
-            and settle revenue directly to your bank account via Paystack.
+            For larger free events, add 100 guest spaces for ₦5,000. For paid tickets, Crenelle
+            charges a 3% platform fee (capped at ₦10,000) plus secure Paystack processing. Mixed
+            events automatically combine both rules.
+          </p>
+
+          <p className="text-xs sm:text-sm font-mono text-muted-foreground/90 max-w-2xl mx-auto">
+            Every event includes QR passes, browser scanning, guest management, team access,
+            reminders and reporting. No subscription required.
           </p>
         </section>
 
         {/* ── PRICING CARDS ── */}
         <section className="w-full max-w-full">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
-            {TIERS.map((tier, idx) => (
+            {EVENT_MODES.map((tier, idx) => (
               <div
                 key={idx}
                 className={`relative rounded-3xl border flex flex-col justify-between p-8 md:p-10 transition-all duration-300 ${
@@ -185,10 +199,10 @@ export default function PricingPage() {
         <section className="w-full max-w-5xl mx-auto space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <h2 className="text-3xl md:text-4xl font-black text-foreground tracking-tight">
-              Compare Plan Features
+              One Simple Pricing Engine
             </h2>
             <p className="text-sm text-muted-foreground">
-              Everything you need to host professional events of any size.
+              All core capabilities are included in every event mode — no hidden feature paywalls.
             </p>
           </div>
 
@@ -197,10 +211,10 @@ export default function PricingPage() {
               <table className="w-full text-left border-collapse min-w-140">
                 <thead>
                   <tr className="border-b border-border/50 bg-card/80 text-xs font-mono uppercase tracking-wider text-muted-foreground">
-                    <th className="p-4 md:p-5 font-bold">Feature</th>
-                    <th className="p-4 md:p-5 font-bold">Free</th>
-                    <th className="p-4 md:p-5 font-bold text-copper">Paid</th>
-                    <th className="p-4 md:p-5 font-bold">Enterprise</th>
+                    <th className="p-4 md:p-5 font-bold">Capability</th>
+                    <th className="p-4 md:p-5 font-bold">Free Events</th>
+                    <th className="p-4 md:p-5 font-bold text-copper">Paid Events</th>
+                    <th className="p-4 md:p-5 font-bold">Mixed Events</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40 text-xs md:text-sm">
@@ -209,7 +223,7 @@ export default function PricingPage() {
                       <td className="p-4 md:p-5 font-semibold text-foreground">{row.feature}</td>
                       <td className="p-4 md:p-5 text-muted-foreground">{row.free}</td>
                       <td className="p-4 md:p-5 font-medium text-foreground">{row.paid}</td>
-                      <td className="p-4 md:p-5 text-muted-foreground">{row.enterprise}</td>
+                      <td className="p-4 md:p-5 text-muted-foreground">{row.mixed}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -218,22 +232,104 @@ export default function PricingPage() {
           </div>
         </section>
 
+        {/* ── PROFESSIONAL EVENT PACK (COMING SOON) ── */}
+        <section
+          id="professional-event-pack"
+          className="w-full max-w-5xl mx-auto scroll-mt-28 rounded-3xl border border-copper/40 bg-linear-to-br from-copper/10 via-card/60 to-card/50 backdrop-blur-xl p-8 md:p-10 space-y-6 shadow-xl"
+        >
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-border/40 pb-6">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-copper bg-copper/15 border border-copper/30 px-3 py-1 rounded-full font-bold">
+                <Sparkles className="w-3 h-3" />
+                Optional Add-On · Coming Soon
+              </span>
+              <h3 className="text-2xl md:text-3xl font-black text-foreground">
+                Professional Event Pack
+              </h3>
+              <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
+                Additive white-label and campaign tools for flagship events — never locks or removes anything in Crenelle Core.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end gap-3 shrink-0">
+              <div className="md:text-right">
+                <span className="text-3xl font-black text-foreground">₦20,000</span>
+                <span className="block font-mono text-[11px] text-muted-foreground">
+                  / event (planned)
+                </span>
+              </div>
+              <Link
+                href="mailto:support@crenelle.org?subject=Professional%20Event%20Pack%20Early%20Access%20-%20Crenelle"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-copper text-white px-6 py-3 text-xs font-bold hover:bg-copper-light transition-colors shrink-0 shadow-md"
+              >
+                Request Early Access
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+            {PRO_EVENT_PACK_FEATURES.map((feature) => (
+              <div key={feature} className="flex items-start gap-2.5 text-foreground/90">
+                <Sparkles className="w-4 h-4 text-copper shrink-0 mt-0.5" />
+                <span>{feature}</span>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] font-mono text-muted-foreground pt-2 border-t border-border/30">
+            Available as an optional per-event upgrade once released. Every Core capability stays included across Free, Paid, and Mixed events.
+          </p>
+        </section>
+
+        {/* ── MANAGED & ENTERPRISE SERVICES ── */}
+        <section className="w-full max-w-5xl mx-auto rounded-3xl border border-border/60 bg-card/50 p-8 md:p-10 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-6">
+            <div className="space-y-1.5">
+              <p className="font-mono text-[10px] uppercase tracking-widest text-copper font-bold">
+                Optional Managed &amp; Enterprise Services
+              </p>
+              <h3 className="text-2xl font-black text-foreground">
+                Running a large self-service event? You never need to contact sales.
+              </h3>
+              <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
+                Custom quotes apply only when your event requires human coordination, hardware, or contractual terms.
+              </p>
+            </div>
+            <Link
+              href="mailto:support@crenelle.org?subject=Managed%20Services%20Inquiry%20-%20Crenelle"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-foreground text-background px-6 py-3 text-xs font-bold hover:bg-copper hover:text-white transition-colors shrink-0"
+            >
+              Request Managed Support
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs sm:text-sm">
+            {MANAGED_SERVICES.map((service) => (
+              <div key={service} className="flex items-center gap-2.5 text-foreground/90">
+                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>{service}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* ── TRUST HIGHLIGHTS ── */}
         <section className="w-full max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
           <div className="p-6 rounded-2xl border border-border/40 bg-card/40 space-y-2">
             <CreditCard className="w-6 h-6 text-copper mx-auto" />
-            <h4 className="font-bold text-foreground">No Upfront Card Required</h4>
-            <p className="text-xs text-muted-foreground">Create free events instantly without entering billing details.</p>
+            <h4 className="font-bold text-foreground">No Subscription Lock-In</h4>
+            <p className="text-xs text-muted-foreground">Start with 100 free confirmed seats and pay only when you scale or sell tickets.</p>
           </div>
           <div className="p-6 rounded-2xl border border-border/40 bg-card/40 space-y-2">
             <ShieldCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400 mx-auto" />
-            <h4 className="font-bold text-foreground">Direct Bank Settlements</h4>
-            <p className="text-xs text-muted-foreground">Ticket revenue goes straight to your bank account on T+1 schedule.</p>
+            <h4 className="font-bold text-foreground">Direct NGN Bank Settlements</h4>
+            <p className="text-xs text-muted-foreground">Paid ticket revenue settles directly to your Nigerian bank account on a T+1 schedule.</p>
           </div>
           <div className="p-6 rounded-2xl border border-border/40 bg-card/40 space-y-2">
             <Building2 className="w-6 h-6 text-copper mx-auto" />
-            <h4 className="font-bold text-foreground">Transparent Commission</h4>
-            <p className="text-xs text-muted-foreground">3% platform fee with zero subscription or monthly hosting lock-in.</p>
+            <h4 className="font-bold text-foreground">₦10,000 Fee Cap</h4>
+            <p className="text-xs text-muted-foreground">Crenelle&rsquo;s 3% platform portion is capped at ₦10,000 per checkout (Paystack processing separate).</p>
           </div>
         </section>
 
@@ -241,10 +337,10 @@ export default function PricingPage() {
         <section className="max-w-4xl mx-auto text-center pb-8">
           <div className="rounded-3xl border border-copper/30 bg-linear-to-b from-copper/15 to-transparent p-10 md:p-14 space-y-6 overflow-hidden">
             <h2 className="text-3xl md:text-4xl font-black text-foreground tracking-tight">
-              Have questions about payouts or custom volume?
+              Have questions about payouts, free capacity, or mixed events?
             </h2>
             <p className="text-sm md:text-base text-muted-foreground max-w-xl mx-auto">
-              We’ve answered all common host questions about bank setups, attendee refunds, and supported currencies.
+              We&rsquo;ve answered common host questions about NGN bank setups, attendee refunds, and capacity blocks.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
               <Link

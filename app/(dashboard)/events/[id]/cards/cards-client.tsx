@@ -1,9 +1,10 @@
 'use client'
 
 import Image from 'next/image'
+import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
-import { Printer, QrCode } from 'lucide-react'
+import { Printer, QrCode, MailCheck } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/empty-state'
@@ -64,7 +65,14 @@ export default function CardsPage() {
       <EmptyState
         icon={<QrCode className="h-10 w-10" />}
         title="No Guests Added Yet"
-        subtitle="Add guests first, then return here to generate their QR entry cards"
+        subtitle="Add guests first, then return here to print physical backup QR passes"
+        action={
+          <Link href={`/events/${eventId}/guests`}>
+            <Button variant="copper" className="rounded-full text-xs font-bold px-5 h-9">
+              Go to Guests
+            </Button>
+          </Link>
+        }
       />
     )
   }
@@ -72,11 +80,11 @@ export default function CardsPage() {
   return (
     <div>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 border-b border-border/40 pb-6 print:hidden">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5 border-b border-border/40 pb-6 print:hidden">
         <SectionHeader
-          eyebrow="Digital Passes"
-          title="QR Passes"
-          subtitle={`${cards.length} pass${cards.length !== 1 ? 'es' : ''} ready to print`}
+          eyebrow="Physical Backup"
+          title="Print Passes"
+          subtitle={`${cards.length} pass${cards.length !== 1 ? 'es' : ''} ready to print or save as PDF`}
         />
         <Button
           onClick={() => window.print()}
@@ -89,9 +97,12 @@ export default function CardsPage() {
         </Button>
       </div>
 
-      <p className="font-sans text-xs text-muted-foreground mb-6 print:hidden">
-        Tip: Use browser Print dialog → Save as PDF → Enable &quot;Background graphics&quot; for best results.
-      </p>
+      <div className="flex items-start gap-3 rounded-2xl border border-border/40 bg-card/50 px-4 py-3 text-xs text-muted-foreground mb-5 print:hidden">
+        <MailCheck className="h-4 w-4 text-copper shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="font-sans leading-relaxed">
+          Guests automatically receive a digital QR pass by email when accepted or added with an email address. Print these cards if you want physical VIP badges or paper backups at the door. In your print window, choose <span className="font-semibold text-foreground">Save as PDF</span> and turn on <span className="font-semibold text-foreground">Background graphics</span> for clean cards.
+        </p>
+      </div>
 
       {/* Print grid */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 print:grid-cols-2 print:gap-3">

@@ -68,6 +68,8 @@ export async function GET(
         id,
         paystack_reference,
         amount_kobo,
+        ticket_value_kobo,
+        gross_checkout_surcharge_kobo,
         platform_fee_kobo,
         organiser_amount_kobo,
         currency,
@@ -94,23 +96,27 @@ export async function GET(
 
     // 3. Compute summary metrics
     const grossRevenueKobo = paidPayments.reduce((sum, p) => sum + (p.amount_kobo ?? 0), 0)
-    const platformFeesKobo = paidPayments.reduce((sum, p) => sum + (p.platform_fee_kobo ?? 0), 0)
+    const ticketValueKobo  = paidPayments.reduce((sum, p) => sum + (p.ticket_value_kobo ?? p.organiser_amount_kobo ?? 0), 0)
+    const platformFeesKobo = paidPayments.reduce((sum, p) => sum + (p.gross_checkout_surcharge_kobo ?? p.platform_fee_kobo ?? 0), 0)
     const netOrganizerKobo = paidPayments.reduce((sum, p) => sum + (p.organiser_amount_kobo ?? 0), 0)
 
     const summary = {
-      event_id:           eventId,
-      event_name:         event.name,
-      paid_count:         paidPayments.length,
-      refunded_count:     (payments ?? []).filter(p => p.status === 'refunded').length,
-      disputed_count:     (payments ?? []).filter(p => p.status === 'disputed').length,
-      gross_revenue_kobo: grossRevenueKobo,
-      platform_fees_kobo: platformFeesKobo,
-      net_organizer_kobo: netOrganizerKobo,
+      event_id:             eventId,
+      event_name:           event.name,
+      paid_count:           paidPayments.length,
+      refunded_count:       (payments ?? []).filter(p => p.status === 'refunded').length,
+      disputed_count:       (payments ?? []).filter(p => p.status === 'disputed').length,
+      ticket_value_kobo:    ticketValueKobo,
+      gross_revenue_kobo:   grossRevenueKobo,
+      gross_surcharge_kobo: platformFeesKobo,
+      platform_fees_kobo:   platformFeesKobo,
+      net_organizer_kobo:   netOrganizerKobo,
       // Convenience NGN values (kobo / 100)
-      gross_revenue_ngn:  grossRevenueKobo / 100,
-      platform_fees_ngn:  platformFeesKobo / 100,
-      net_organizer_ngn:  netOrganizerKobo / 100,
-      currency:           'NGN',
+      ticket_value_ngn:     ticketValueKobo / 100,
+      gross_revenue_ngn:    grossRevenueKobo / 100,
+      platform_fees_ngn:    platformFeesKobo / 100,
+      net_organizer_ngn:    netOrganizerKobo / 100,
+      currency:             'NGN',
     }
 
     return NextResponse.json({ summary, payments: payments ?? [] })

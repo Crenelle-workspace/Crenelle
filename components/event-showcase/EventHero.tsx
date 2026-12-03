@@ -73,6 +73,21 @@ export function EventHero({
     }
   })()
 
+  const formattedTimezone = (() => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        timeZoneName: 'short',
+      }).formatToParts(new Date())
+      const tzShort = parts.find((p) => p.type === 'timeZoneName')?.value
+      const city = timezone.split('/').pop()?.replace(/_/g, ' ')
+      if (tzShort && city) return `${tzShort} (${city})`
+      return city || timezone
+    } catch {
+      return timezone
+    }
+  })()
+
   return (
     <section className="border border-border bg-card">
       {/* ── Cinematic banner ── */}
@@ -114,8 +129,8 @@ export function EventHero({
                 Featured Event
               </span>
               <span className="h-3 w-px bg-white/20" />
-              <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-white/60">
-                {timezone}
+              <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-white/75">
+                {formattedTimezone}
               </span>
             </motion.div>
 
@@ -168,7 +183,7 @@ export function EventHero({
                 <MapPin size={13} strokeWidth={1.75} className="text-copper" />
                 Location
               </p>
-              <p className="mt-2 truncate text-[15px] font-semibold leading-snug text-foreground">
+              <p className="mt-2 break-words text-[15px] font-semibold leading-snug text-foreground">
                 {venue}
               </p>
             </div>

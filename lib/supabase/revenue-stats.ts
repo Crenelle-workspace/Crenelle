@@ -6,7 +6,11 @@ export interface MonthlyRevenuePoint {
   month: string // e.g. "2026-09"
   label: string // e.g. "Sep 2026"
   currency: string
+  ticketValueKobo: number
   gmvKobo: number
+  grossCheckoutSurchargeKobo: number
+  paystackFeesKobo: number
+  netCrenelleRevenueKobo: number
   platformFeeKobo: number
   organiserPayoutKobo: number
   transactionCount: number
@@ -17,7 +21,11 @@ export interface EventRevenueItem {
   eventTitle: string
   currency: string
   ticketsSold: number
+  ticketValueKobo: number
   gmvKobo: number
+  grossCheckoutSurchargeKobo: number
+  paystackFeesKobo: number
+  netCrenelleRevenueKobo: number
   platformFeeKobo: number
   organiserAmountKobo: number
   lastPaymentAt: string | null
@@ -40,11 +48,85 @@ export interface TaxEstimate {
 }
 
 export interface RevenueStatsTotals {
+  ticketValueKobo: number
   gmvKobo: number
+  grossCheckoutSurchargeKobo: number
+  paystackFeesKobo: number
+  ticketNetRevenueKobo: number
+  capacityBlocksSold: number
+  capacityPurchaseCount: number
+  capacityGrossKobo: number
+  capacityPaystackFeesKobo: number
+  netCapacityRevenueKobo: number
+  netCrenelleRevenueKobo: number
   platformFeeKobo: number
   organiserPayoutKobo: number
   transactionCount: number
   refundedCount: number
+}
+
+export interface PricingExperimentMetrics {
+  v2EventsCount: number
+  v2EventsOver100Seats: number
+  v2EventsOver100FreeSeats: number
+  eventsWithPurchasedCapacity: number
+  totalBlocksSold: number
+  totalExtraSeatsSold: number
+  reviewTargetEvents: number
+  reviewWindowDays: number
+}
+
+interface RawPaymentAccountingRow {
+  amount_kobo?: number | null
+  ticket_value_kobo?: number | null
+  gross_checkout_surcharge_kobo?: number | null
+  platform_fee_kobo?: number | null
+  estimated_paystack_fee_kobo?: number | null
+  actual_paystack_fee_kobo?: number | null
+  net_crenelle_revenue_kobo?: number | null
+  organiser_amount_kobo?: number | null
+}
+
+interface RawCapacityPurchaseRow {
+  blocks_purchased?: number | null
+  seats_added?: number | null
+  amount_kobo?: number | null
+  estimated_paystack_fee_kobo?: number | null
+  actual_paystack_fee_kobo?: number | null
+  net_crenelle_revenue_kobo?: number | null
+  paid_at?: string | null
+  currency?: string | null
+}
+
+function resolveRowAccounting(p: RawPaymentAccountingRow) {
+  const gmvKobo = p.amount_kobo || 0
+  const organiserPayoutKobo = p.organiser_amount_kobo || 0
+  const ticketValueKobo = p.ticket_value_kobo ?? organiserPayoutKobo
+  const grossSurchargeKobo = p.gross_checkout_surcharge_kobo ?? p.platform_fee_kobo ?? 0
+  const paystackFeeKobo = p.actual_paystack_fee_kobo ?? p.estimated_paystack_fee_kobo ?? 0
+  const netCrenelleRevenueKobo =
+    p.net_crenelle_revenue_kobo ?? (grossSurchargeKobo - paystackFeeKobo)
+
+  return {
+    ticketValueKobo,
+    gmvKobo,
+    grossSurchargeKobo,
+    paystackFeeKobo,
+    netCrenelleRevenueKobo,
+    organiserPayoutKobo,
+  }
+}
+
+function resolveCapacityAccounting(c: RawCapacityPurchaseRow) {
+  const grossKobo = c.amount_kobo || 0
+  const paystackFeeKobo = c.actual_paystack_fee_kobo ?? c.estimated_paystack_fee_kobo ?? 0
+  const netRevenueKobo = c.net_crenelle_revenue_kobo ?? (grossKobo - paystackFeeKobo)
+  return {
+    blocksPurchased: c.blocks_purchased || 0,
+    grossKobo,
+    paystackFeeKobo,
+    netRevenueKobo,
+  }
 }
 
 export interface SettlementSummary {
@@ -65,6 +147,7 @@ export interface RevenueStats {
   topEvents: EventRevenueItem[]
   taxEstimate: TaxEstimate
   settlementSummary: SettlementSummary
+  pricingExperiment: PricingExperimentMetrics
   fetchedAt: string
 }
 
@@ -131,10 +214,9 @@ export async function fetchRevenueStats(
   }
 
   // 2. Query paid payments within date range for totals (server-side aggregation)
-  // Only fetch paid rows — status='paid' is enforced in the query, not in JS
   let paidQuery = admin
     .from('payments')
-    .select('amount_kobo, platform_fee_kobo, organiser_amount_kobo')
+    .select('amount_kobo, ticket_value_kobo, gross_checkout_surcharge_kobo, platform_fee_kobo, estimated_paystack_fee_kobo, actual_paystack_fee_kobo, net_crenelle_revenue_kobo, organiser_amount_kobo')
     .eq('status', 'paid')
     .gte('paid_at', startIso)
     .lte('paid_at', endIso)
@@ -164,7 +246,17 @@ export async function fetchRevenueStats(
   const { count: refundedCount } = await refundQuery
 
   const totals: RevenueStatsTotals = {
+    ticketValueKobo: 0,
     gmvKobo: 0,
+    grossCheckoutSurchargeKobo: 0,
+    paystackFeesKobo: 0,
+    ticketNetRevenueKobo: 0,
+    capacityBlocksSold: 0,
+    capacityPurchaseCount: 0,
+    capacityGrossKobo: 0,
+    capacityPaystackFeesKobo: 0,
+    netCapacityRevenueKobo: 0,
+    netCrenelleRevenueKobo: 0,
     platformFeeKobo: 0,
     organiserPayoutKobo: 0,
     transactionCount: 0,
@@ -173,18 +265,55 @@ export async function fetchRevenueStats(
 
   if (paidData) {
     paidData.forEach((p) => {
-      totals.gmvKobo += p.amount_kobo || 0
-      totals.platformFeeKobo += p.platform_fee_kobo || 0
-      totals.organiserPayoutKobo += p.organiser_amount_kobo || 0
+      const acc = resolveRowAccounting(p)
+      totals.ticketValueKobo += acc.ticketValueKobo
+      totals.gmvKobo += acc.gmvKobo
+      totals.grossCheckoutSurchargeKobo += acc.grossSurchargeKobo
+      totals.paystackFeesKobo += acc.paystackFeeKobo
+      totals.ticketNetRevenueKobo += acc.netCrenelleRevenueKobo
+      totals.netCrenelleRevenueKobo += acc.netCrenelleRevenueKobo
+      totals.platformFeeKobo += acc.netCrenelleRevenueKobo
+      totals.organiserPayoutKobo += acc.organiserPayoutKobo
       totals.transactionCount += 1
     })
+  }
+
+  // 2b. Query paid capacity block purchases within date range
+  try {
+    let capQuery = admin
+      .from('event_capacity_purchases')
+      .select('blocks_purchased, seats_added, amount_kobo, estimated_paystack_fee_kobo, actual_paystack_fee_kobo, net_crenelle_revenue_kobo, paid_at, currency')
+      .eq('status', 'paid')
+      .gte('paid_at', startIso)
+      .lte('paid_at', endIso)
+
+    if (targetCurrency !== 'ALL') {
+      capQuery = capQuery.eq('currency', targetCurrency)
+    }
+
+    const { data: capData, error: capErr } = await capQuery
+    if (!capErr && Array.isArray(capData)) {
+      capData.forEach((c) => {
+        const capAcc = resolveCapacityAccounting(c)
+        totals.capacityBlocksSold += capAcc.blocksPurchased
+        totals.capacityPurchaseCount += 1
+        totals.capacityGrossKobo += capAcc.grossKobo
+        totals.capacityPaystackFeesKobo += capAcc.paystackFeeKobo
+        totals.netCapacityRevenueKobo += capAcc.netRevenueKobo
+        totals.paystackFeesKobo += capAcc.paystackFeeKobo
+        totals.netCrenelleRevenueKobo += capAcc.netRevenueKobo
+        totals.platformFeeKobo += capAcc.netRevenueKobo
+      })
+    }
+  } catch (err) {
+    console.error('[revenue-stats] Error fetching capacity purchases:', err)
   }
 
   // 3. Fetch 6-Month Monthly Trend
   const sixMonthsAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1, 0, 0, 0, 0))
   let trendQuery = admin
     .from('payments')
-    .select('amount_kobo, platform_fee_kobo, organiser_amount_kobo, paid_at, currency')
+    .select('amount_kobo, ticket_value_kobo, gross_checkout_surcharge_kobo, platform_fee_kobo, estimated_paystack_fee_kobo, actual_paystack_fee_kobo, net_crenelle_revenue_kobo, organiser_amount_kobo, paid_at, currency')
     .eq('status', 'paid')
     .gte('paid_at', sixMonthsAgo.toISOString())
 
@@ -205,7 +334,11 @@ export async function fetchRevenueStats(
       month: key,
       label: formatMonthLabel(d),
       currency: targetCurrency,
+      ticketValueKobo: 0,
       gmvKobo: 0,
+      grossCheckoutSurchargeKobo: 0,
+      paystackFeesKobo: 0,
+      netCrenelleRevenueKobo: 0,
       platformFeeKobo: 0,
       organiserPayoutKobo: 0,
       transactionCount: 0,
@@ -218,13 +351,48 @@ export async function fetchRevenueStats(
         const d = new Date(p.paid_at)
         const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
         if (monthlyMap[key]) {
-          monthlyMap[key].gmvKobo += p.amount_kobo || 0
-          monthlyMap[key].platformFeeKobo += p.platform_fee_kobo || 0
-          monthlyMap[key].organiserPayoutKobo += p.organiser_amount_kobo || 0
+          const acc = resolveRowAccounting(p)
+          monthlyMap[key].ticketValueKobo += acc.ticketValueKobo
+          monthlyMap[key].gmvKobo += acc.gmvKobo
+          monthlyMap[key].grossCheckoutSurchargeKobo += acc.grossSurchargeKobo
+          monthlyMap[key].paystackFeesKobo += acc.paystackFeeKobo
+          monthlyMap[key].netCrenelleRevenueKobo += acc.netCrenelleRevenueKobo
+          monthlyMap[key].platformFeeKobo += acc.netCrenelleRevenueKobo
+          monthlyMap[key].organiserPayoutKobo += acc.organiserPayoutKobo
           monthlyMap[key].transactionCount += 1
         }
       }
     })
+  }
+
+  try {
+    let capTrendQuery = admin
+      .from('event_capacity_purchases')
+      .select('blocks_purchased, amount_kobo, estimated_paystack_fee_kobo, actual_paystack_fee_kobo, net_crenelle_revenue_kobo, paid_at, currency')
+      .eq('status', 'paid')
+      .gte('paid_at', sixMonthsAgo.toISOString())
+
+    if (targetCurrency !== 'ALL') {
+      capTrendQuery = capTrendQuery.eq('currency', targetCurrency)
+    }
+
+    const { data: capTrendData, error: capTrendErr } = await capTrendQuery
+    if (!capTrendErr && Array.isArray(capTrendData)) {
+      capTrendData.forEach((c) => {
+        if (c.paid_at) {
+          const d = new Date(c.paid_at)
+          const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+          if (monthlyMap[key]) {
+            const capAcc = resolveCapacityAccounting(c)
+            monthlyMap[key].paystackFeesKobo += capAcc.paystackFeeKobo
+            monthlyMap[key].netCrenelleRevenueKobo += capAcc.netRevenueKobo
+            monthlyMap[key].platformFeeKobo += capAcc.netRevenueKobo
+          }
+        }
+      })
+    }
+  } catch (err) {
+    console.error('[revenue-stats] Error fetching capacity trend:', err)
   }
 
   const monthlyTrend = Object.values(monthlyMap)
@@ -237,7 +405,12 @@ export async function fetchRevenueStats(
       .select(`
         event_id,
         amount_kobo,
+        ticket_value_kobo,
+        gross_checkout_surcharge_kobo,
         platform_fee_kobo,
+        estimated_paystack_fee_kobo,
+        actual_paystack_fee_kobo,
+        net_crenelle_revenue_kobo,
         organiser_amount_kobo,
         currency,
         paid_at,
@@ -270,7 +443,11 @@ export async function fetchRevenueStats(
             eventTitle: evt.name || 'Untitled Event',
             currency: row.currency || 'NGN',
             ticketsSold: 0,
+            ticketValueKobo: 0,
             gmvKobo: 0,
+            grossCheckoutSurchargeKobo: 0,
+            paystackFeesKobo: 0,
+            netCrenelleRevenueKobo: 0,
             platformFeeKobo: 0,
             organiserAmountKobo: 0,
             lastPaymentAt: row.paid_at,
@@ -278,17 +455,22 @@ export async function fetchRevenueStats(
         }
 
         const item = eventMap[evt.id]
+        const acc = resolveRowAccounting(row)
         item.ticketsSold += 1
-        item.gmvKobo += row.amount_kobo || 0
-        item.platformFeeKobo += row.platform_fee_kobo || 0
-        item.organiserAmountKobo += row.organiser_amount_kobo || 0
+        item.ticketValueKobo += acc.ticketValueKobo
+        item.gmvKobo += acc.gmvKobo
+        item.grossCheckoutSurchargeKobo += acc.grossSurchargeKobo
+        item.paystackFeesKobo += acc.paystackFeeKobo
+        item.netCrenelleRevenueKobo += acc.netCrenelleRevenueKobo
+        item.platformFeeKobo += acc.netCrenelleRevenueKobo
+        item.organiserAmountKobo += acc.organiserPayoutKobo
         if (row.paid_at && (!item.lastPaymentAt || new Date(row.paid_at) > new Date(item.lastPaymentAt))) {
           item.lastPaymentAt = row.paid_at
         }
       })
 
       topEvents = Object.values(eventMap)
-        .sort((a, b) => b.platformFeeKobo - a.platformFeeKobo)
+        .sort((a, b) => b.netCrenelleRevenueKobo - a.netCrenelleRevenueKobo)
         .slice(0, 10)
     }
   } catch (err) {
@@ -296,13 +478,11 @@ export async function fetchRevenueStats(
   }
 
   // 5. Calculate Tax Estimates
-  // VAT: applied on platform fee income earned by Crenelle
-  const taxablePlatformFeeKobo = totals.platformFeeKobo
+  // VAT: applied strictly on net Crenelle revenue (ticket net fee + capacity block net revenue; excludes Paystack pass-through fees)
+  const taxablePlatformFeeKobo = Math.max(0, totals.netCrenelleRevenueKobo)
   const vatEstimateKobo = Math.round(taxablePlatformFeeKobo * (taxSettings.vatPercent / 100))
 
   // WHT: simplified platform-wide estimate — actual WHT is per-organizer per-month.
-  // The threshold check here is directional only; actual per-organizer analysis
-  // requires per-organizer aggregation which is outside the scope of this dashboard.
   const totalOrganiserPayoutsKobo = totals.organiserPayoutKobo
   const whtEstimateKobo = Math.round(totalOrganiserPayoutsKobo * (taxSettings.whtPercent / 100))
 
@@ -341,6 +521,36 @@ export async function fetchRevenueStats(
     console.error('[revenue-stats] Error fetching settlements:', err)
   }
 
+  // 7. Fetch 90-Day / 10-Event Pricing Experiment Telemetry
+  const pricingExperiment: PricingExperimentMetrics = {
+    v2EventsCount: 0,
+    v2EventsOver100Seats: 0,
+    v2EventsOver100FreeSeats: 0,
+    eventsWithPurchasedCapacity: 0,
+    totalBlocksSold: 0,
+    totalExtraSeatsSold: 0,
+    reviewTargetEvents: 10,
+    reviewWindowDays: 90,
+  }
+
+  try {
+    const { data: expRow, error: expErr } = await admin
+      .from('v_pricing_experiment_metrics')
+      .select('*')
+      .maybeSingle()
+
+    if (!expErr && expRow) {
+      pricingExperiment.v2EventsCount = Number(expRow.v2_events_count ?? 0)
+      pricingExperiment.v2EventsOver100Seats = Number(expRow.v2_events_over_100_seats ?? 0)
+      pricingExperiment.v2EventsOver100FreeSeats = Number(expRow.v2_events_over_100_free_seats ?? 0)
+      pricingExperiment.eventsWithPurchasedCapacity = Number(expRow.events_with_purchased_capacity ?? 0)
+      pricingExperiment.totalBlocksSold = Number(expRow.total_blocks_sold ?? 0)
+      pricingExperiment.totalExtraSeatsSold = Number(expRow.total_extra_seats_sold ?? 0)
+    }
+  } catch (err) {
+    console.error('[revenue-stats] Error fetching pricing experiment metrics:', err)
+  }
+
   return {
     dateRange: {
       from: startIso,
@@ -352,6 +562,7 @@ export async function fetchRevenueStats(
     topEvents,
     taxEstimate,
     settlementSummary,
+    pricingExperiment,
     fetchedAt: new Date().toISOString(),
   }
 }

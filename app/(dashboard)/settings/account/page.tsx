@@ -25,7 +25,7 @@ export default async function AccountSettingsPage() {
           Account settings
         </h1>
         <p className="font-sans text-sm text-muted-foreground">
-          Manage your personal details, connected authentication providers, password settings, and account security.
+          Manage your profile details, sign-in methods, password, and account security.
         </p>
       </div>
 

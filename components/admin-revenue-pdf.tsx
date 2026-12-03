@@ -334,11 +334,13 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
           </View>
 
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>CRENELLE REVENUE</Text>
+            <Text style={styles.kpiLabel}>NET CRENELLE REVENUE</Text>
             <Text style={styles.kpiValueCopper}>
-              {formatMoney(stats.totals.platformFeeKobo, stats.currency)}
+              {formatMoney(stats.totals.netCrenelleRevenueKobo, stats.currency)}
             </Text>
-            <Text style={styles.kpiSub}>Platform take fee</Text>
+            <Text style={styles.kpiSub}>
+              Tickets {formatMoney(stats.totals.ticketNetRevenueKobo ?? stats.totals.netCrenelleRevenueKobo, stats.currency)} + Capacity {formatMoney(stats.totals.netCapacityRevenueKobo ?? 0, stats.currency)}
+            </Text>
           </View>
 
           <View style={styles.kpiCard}>
@@ -350,7 +352,7 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>ESTIMATED VAT (7.5%)</Text>
             <Text style={styles.kpiValue}>{formatMoney(stats.taxEstimate.vatEstimateKobo, stats.currency)}</Text>
-            <Text style={styles.kpiSub}>On platform fee revenue</Text>
+            <Text style={styles.kpiSub}>On net Crenelle revenue</Text>
           </View>
         </View>
 

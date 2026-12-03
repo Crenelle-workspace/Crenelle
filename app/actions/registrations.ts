@@ -8,11 +8,23 @@ import { sendInvitationEmail, sendReminderEmailsDirect, type ReminderEmailRecipi
 import { checkRateLimitAsync } from '@/lib/rate-limit'
 import { sendInvitationWhatsApp } from '@/lib/whatsapp'
 import { RegistrationInputSchema, validateRegistrationAnswers } from '@/lib/validations/registration'
-import type { RegistrationQuestion } from '@/lib/types'
+import {
+  buildAllowanceExceededError,
+  fetchEventSeatUsage,
+  isFreeSeatAllowanceError,
+  type SeatAllowanceExceededDetails,
+} from '@/lib/seat-allowance'
+import type { RegistrationQuestion, WaitlistReason } from '@/lib/types'
 import * as Sentry from '@sentry/nextjs'
 
 export type SubmitRegistrationResult =
-  | { success: true; waitlisted: boolean; autoApproved?: boolean; error?: undefined }
+  | {
+      success: true
+      waitlisted: boolean
+      waitlistReason?: WaitlistReason
+      autoApproved?: boolean
+      error?: undefined
+    }
   | { success?: false; error: string; waitlisted?: undefined; autoApproved?: undefined }
 
 /**
@@ -147,7 +159,7 @@ export async function submitRegistration(eventId: string, formData: FormData): P
     }
 
     ticketTierId = tier.id
-  } else {
+  } else if (!routeToWaitlist) {
     // No ticket_tier_id supplied. If the event sells any public paid tier, the
     // visitor must pick a tier (and pay, or use a 100% coupon) — otherwise
     // omitting the field would register them for free.
@@ -176,49 +188,32 @@ export async function submitRegistration(eventId: string, formData: FormData): P
 
   const isAutoApprove = Boolean(event.auto_approve_registrations) && !routeToWaitlist
   const initialStatus = routeToWaitlist ? 'waitlist' : (isAutoApprove ? 'accepted' : 'pending')
+  let waitlistReason: WaitlistReason | undefined = routeToWaitlist ? 'registration_cap' : undefined
 
   let insertError: { message?: string; code?: string } | null = null
   let insertedAttendee: { id: string } | null = null
 
-  if (isAutoApprove) {
-    const res = await supabase
-      .from('attendees')
-      .insert({
-        event_id: eventId,
-        name,
-        email,
-        phone,
-        source: 'public_registration',
-        registration_status: initialStatus,
-        ticket_tier_id: ticketTierId,
-        coupon_id: couponId,
-        discount_kobo: discountKobo,
-      })
-      .select()
-      .single()
-
-    insertError = res.error
-    insertedAttendee = res.data
-  } else {
-    const res = await supabase
-      .from('attendees')
-      .insert({
-        event_id: eventId,
-        name,
-        email,
-        phone,
-        source: 'public_registration',
-        registration_status: initialStatus,
-        ticket_tier_id: ticketTierId,
-        coupon_id: couponId,
-        discount_kobo: discountKobo,
-      })
-      .select()
-      .single()
-
-    insertError = res.error
-    insertedAttendee = res.data
+  const attendeePayload: Record<string, unknown> = {
+    event_id: eventId,
+    name,
+    email,
+    phone,
+    source: 'public_registration',
+    registration_status: initialStatus,
+    ticket_tier_id: ticketTierId,
+    coupon_id: couponId,
+    discount_kobo: discountKobo,
+    ...(routeToWaitlist ? { waitlist_reason: 'registration_cap' } : {}),
   }
+
+  const res = await supabase
+    .from('attendees')
+    .insert(attendeePayload)
+    .select()
+    .single()
+
+  insertError = res.error
+  insertedAttendee = res.data
 
   if (insertError) {
     if (insertError.message?.includes('duplicate') || insertError.code === '23505') {
@@ -227,6 +222,7 @@ export async function submitRegistration(eventId: string, formData: FormData): P
     // DB trigger fired — cap was hit between our check and the insert
     if (insertError.code === 'P0001' && insertError.message?.includes('REGISTRATION_CAP_REACHED')) {
       routeToWaitlist = true
+      waitlistReason = 'registration_cap'
       const { data: waitlistAttendee, error: waitlistError } = await supabase
         .from('attendees')
         .insert({
@@ -236,6 +232,7 @@ export async function submitRegistration(eventId: string, formData: FormData): P
           phone,
           source: 'public_registration',
           registration_status: 'waitlist',
+          waitlist_reason: 'registration_cap',
           ticket_tier_id: ticketTierId,
           coupon_id: couponId,
           discount_kobo: discountKobo,
@@ -287,7 +284,7 @@ export async function submitRegistration(eventId: string, formData: FormData): P
   }
 
   // 6. If auto-approved, create invitation and dispatch pass code notifications
-  if (isAutoApprove && insertedAttendee) {
+  if (isAutoApprove && !routeToWaitlist && insertedAttendee) {
     const { data: invitation, error: invError } = await supabase
       .from('invitations')
       .insert({
@@ -299,6 +296,31 @@ export async function submitRegistration(eventId: string, formData: FormData): P
       })
       .select()
       .single()
+
+    if (invError) {
+      if (isFreeSeatAllowanceError(invError.message)) {
+        // Event exhausted its zero-value seat allowance (applies to free tiers AND 100%-coupon registrations).
+        // Park registrant in capacity waitlist with a dedicated waitlist_reason so rejection auto-promotion
+        // never promotes them without paid seat capacity, while preserving the registration for the organiser.
+        await supabase
+          .from('attendees')
+          .update({
+            registration_status: 'waitlist',
+            waitlist_reason: 'free_seat_allowance',
+          })
+          .eq('id', insertedAttendee.id)
+
+        return {
+          success: true,
+          waitlisted: true,
+          waitlistReason: 'free_seat_allowance',
+        }
+      }
+
+      Sentry.captureException(invError, {
+        extra: { eventId, attendeeId: insertedAttendee.id, context: 'auto_approve_invitation_insert' },
+      })
+    }
 
     if (invitation && !invError) {
       const { data: eventDetails } = await supabase
@@ -336,14 +358,23 @@ export async function submitRegistration(eventId: string, formData: FormData): P
     }
   }
 
-  return { success: true, waitlisted: routeToWaitlist, ...(isAutoApprove ? { autoApproved: true } : {}) }
+  return {
+    success: true,
+    waitlisted: routeToWaitlist,
+    ...(waitlistReason ? { waitlistReason } : {}),
+    ...(isAutoApprove && !routeToWaitlist ? { autoApproved: true } : {}),
+  }
 }
 
 /**
  * Accept a registration — marks the attendee as accepted, creates an active invitation,
  * and triggers the invitation email with QR code.
  */
-export async function acceptRegistration(attendeeId: string, eventId: string, selectedTierId?: string | null) {
+export async function acceptRegistration(
+  attendeeId: string,
+  eventId: string,
+  selectedTierId?: string | null
+): Promise<{ success?: boolean; warning?: string; error?: string } | SeatAllowanceExceededDetails> {
   const supabase = await createClient()
 
   // 1. Get the attendee
@@ -355,11 +386,13 @@ export async function acceptRegistration(attendeeId: string, eventId: string, se
 
   if (attendeeError || !attendee) return { error: 'Registrant not found' }
   if (attendee.registration_status === 'accepted') return { error: 'Already accepted' }
+  const previousStatus = attendee.registration_status ?? 'pending'
+  const previousWaitlistReason = attendee.waitlist_reason ?? null
 
-  // 2. Mark the attendee as accepted
+  // 2. Mark the attendee as accepted (clear waitlist_reason if promoted)
   const { error: updateError } = await supabase
     .from('attendees')
-    .update({ registration_status: 'accepted' })
+    .update({ registration_status: 'accepted', waitlist_reason: null })
     .eq('id', attendeeId)
 
   if (updateError) return { error: updateError.message }
@@ -379,7 +412,22 @@ export async function acceptRegistration(attendeeId: string, eventId: string, se
     .select()
     .single()
 
-  if (invError) return { error: invError.message }
+  if (invError) {
+    // Revert attendee status so no registrant is left 'accepted' without a valid pass
+    await supabase
+      .from('attendees')
+      .update({
+        registration_status: previousStatus,
+        waitlist_reason: previousWaitlistReason,
+      })
+      .eq('id', attendeeId)
+
+    if (isFreeSeatAllowanceError(invError.message)) {
+      const usage = await fetchEventSeatUsage(supabase, eventId)
+      return buildAllowanceExceededError(1, usage)
+    }
+    return { error: invError.message }
+  }
 
   // 4. Get event details for the email
   const { data: event } = await supabase
@@ -495,20 +543,24 @@ export async function rejectRegistration(attendeeId: string, eventId: string) {
     .single()
 
   if (event?.max_registrations) {
-    const { data: next } = await supabase
+    // Only auto-promote entries waitlisted due to registration_cap (never free_seat_allowance)
+    const { data: waitlistedCandidates } = await supabase
       .from('attendees')
-      .select('id')
+      .select('id, waitlist_reason')
       .eq('event_id', eventId)
       .eq('source', 'public_registration')
       .eq('registration_status', 'waitlist')
       .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle()
+      .limit(10)
+
+    const next = (waitlistedCandidates ?? []).find(
+      (w) => !w.waitlist_reason || w.waitlist_reason === 'registration_cap'
+    )
 
     if (next) {
       await supabase
         .from('attendees')
-        .update({ registration_status: 'pending' })
+        .update({ registration_status: 'pending', waitlist_reason: null })
         .eq('id', next.id)
     }
   }
@@ -520,10 +572,13 @@ export async function rejectRegistration(attendeeId: string, eventId: string) {
 /**
  * Manually promote a waitlisted registration to pending for organiser review.
  */
-export async function promoteFromWaitlist(attendeeId: string, eventId: string) {
+export async function promoteFromWaitlist(
+  attendeeId: string,
+  eventId: string
+): Promise<{ success?: boolean; error?: string } | SeatAllowanceExceededDetails> {
   const supabase = await createClient()
 
-  // Verify there is capacity before promoting
+  // Verify there is registration cap capacity before promoting
   const { data: event } = await supabase
     .from('events')
     .select('max_registrations')
@@ -543,9 +598,20 @@ export async function promoteFromWaitlist(attendeeId: string, eventId: string) {
     }
   }
 
+  // If this registrant was waitlisted due to free-seat allowance, verify seat capacity exists
+  const seatUsage = await fetchEventSeatUsage(supabase, eventId)
+  if (
+    seatUsage &&
+    !seatUsage.is_unlimited &&
+    seatUsage.remaining_free_seats !== null &&
+    seatUsage.remaining_free_seats < 1
+  ) {
+    return buildAllowanceExceededError(1, seatUsage)
+  }
+
   const { error } = await supabase
     .from('attendees')
-    .update({ registration_status: 'pending' })
+    .update({ registration_status: 'pending', waitlist_reason: null })
     .eq('id', attendeeId)
     .eq('registration_status', 'waitlist') // safety guard
 
@@ -623,7 +689,13 @@ export async function sendReminderEmails(eventId: string, customMessage: string)
  * Bulk accept registrations — marks multiple attendees as accepted, creates active invitations,
  * and sends invitation emails / WhatsApp messages.
  */
-export async function bulkAcceptRegistrations(attendeeIds: string[], eventId: string) {
+export async function bulkAcceptRegistrations(
+  attendeeIds: string[],
+  eventId: string
+): Promise<
+  | { success?: boolean; count?: number; warning?: string; error?: string }
+  | SeatAllowanceExceededDetails
+> {
   if (!attendeeIds || attendeeIds.length === 0) {
     return { error: 'No registrations selected' }
   }
@@ -670,19 +742,31 @@ export async function bulkAcceptRegistrations(attendeeIds: string[], eventId: st
     return { error: 'No eligible registrations found to accept' }
   }
 
+  // Pre-check free-seat allowance so the batch fails cleanly before partial acceptance
+  const seatUsage = await fetchEventSeatUsage(supabase, eventId)
+  if (
+    seatUsage &&
+    !seatUsage.is_unlimited &&
+    seatUsage.remaining_free_seats !== null &&
+    attendees.length > seatUsage.remaining_free_seats
+  ) {
+    return buildAllowanceExceededError(attendees.length, seatUsage)
+  }
+
   const acceptedIds: string[] = []
   const failedNotifications: string[] = []
 
   // 3. Process acceptance for each attendee
   for (const attendee of attendees) {
+    const previousStatus = attendee.registration_status ?? 'pending'
+    const previousWaitlistReason = attendee.waitlist_reason ?? null
+
     const { error: updateError } = await supabase
       .from('attendees')
-      .update({ registration_status: 'accepted' })
+      .update({ registration_status: 'accepted', waitlist_reason: null })
       .eq('id', attendee.id)
 
     if (updateError) continue
-
-    acceptedIds.push(attendee.id)
 
     const { data: invitation, error: invError } = await supabase
       .from('invitations')
@@ -696,7 +780,29 @@ export async function bulkAcceptRegistrations(attendeeIds: string[], eventId: st
       .select()
       .single()
 
-    if (!invError && invitation) {
+    if (invError || !invitation) {
+      await supabase
+        .from('attendees')
+        .update({
+          registration_status: previousStatus,
+          waitlist_reason: previousWaitlistReason,
+        })
+        .eq('id', attendee.id)
+
+      if (isFreeSeatAllowanceError(invError?.message)) {
+        const latestUsage = await fetchEventSeatUsage(supabase, eventId)
+        const remainingCount = attendees.length - acceptedIds.length
+        const allowanceErr = buildAllowanceExceededError(remainingCount, latestUsage)
+        if (acceptedIds.length === 0) return allowanceErr
+        failedNotifications.push(allowanceErr.error)
+        break
+      }
+      continue
+    }
+
+    acceptedIds.push(attendee.id)
+
+    if (invitation) {
       const [emailRes, whatsappRes] = await Promise.all([
         attendee.email
           ? sendInvitationEmail({
@@ -788,20 +894,25 @@ export async function bulkRejectRegistrations(attendeeIds: string[], eventId: st
     .single()
 
   if (event?.max_registrations && rejectedCount > 0) {
+    // Only auto-promote entries waitlisted due to registration_cap (never free_seat_allowance)
     const { data: nextWaitlisted } = await supabase
       .from('attendees')
-      .select('id')
+      .select('id, waitlist_reason')
       .eq('event_id', eventId)
       .eq('source', 'public_registration')
       .eq('registration_status', 'waitlist')
       .order('created_at', { ascending: true })
-      .limit(rejectedCount)
+      .limit(rejectedCount * 3)
 
-    if (nextWaitlisted && nextWaitlisted.length > 0) {
-      const waitlistIds = nextWaitlisted.map(w => w.id)
+    const eligible = (nextWaitlisted ?? [])
+      .filter((w) => !w.waitlist_reason || w.waitlist_reason === 'registration_cap')
+      .slice(0, rejectedCount)
+
+    if (eligible.length > 0) {
+      const waitlistIds = eligible.map(w => w.id)
       await supabase
         .from('attendees')
-        .update({ registration_status: 'pending' })
+        .update({ registration_status: 'pending', waitlist_reason: null })
         .in('id', waitlistIds)
     }
   }

@@ -3,43 +3,36 @@ import { requireAdmin } from '@/lib/admin'
 import { AdminStatsGrid } from './admin-stats-grid'
 
 export const metadata = {
-  title: 'Admin Dashboard',
-  description: 'Internal platform statistics. Restricted access.',
+  title: 'Admin Command Center | Crenelle',
+  description: 'Internal platform command center and operational controls.',
   robots: { index: false, follow: false },
 }
 
-// No ISR caching — initial SSR load is always fresh;
-// the client component handles live updates from there.
 export const dynamic = 'force-dynamic'
 
 export default async function AdminPage() {
-  // Auth + admin allowlist gate (belt-and-suspenders — layout already checks).
   await requireAdmin()
-
-  // ── Fetch initial stats server-side (fast first paint) ──
   const initialStats = await fetchAdminStats()
 
   return (
-    <div>
-      {/* ── Page header ── */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6 pb-8 border-b border-border">
+    <div className="space-y-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-border/50">
         <div>
-          <p className="font-sans text-[10px] font-semibold uppercase tracking-[0.3em] text-copper mb-3">
-            Internal
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-copper mb-2">
+            Internal Operations
           </p>
           <h1
             className="font-display font-semibold text-foreground leading-[0.95] tracking-tight"
-            style={{ fontSize: 'clamp(32px, 5vw, 52px)' }}
+            style={{ fontSize: 'clamp(28px, 4vw, 44px)' }}
           >
-            Platform overview
+            Platform Command Center
           </h1>
-          <p className="font-sans text-sm text-muted-foreground mt-2">
-            Aggregate stats only — no personal guest data
+          <p className="font-sans text-xs text-muted-foreground mt-2">
+            Live telemetry, operational action queues, reconciliation triggers, and audit visibility.
           </p>
         </div>
       </div>
 
-      {/* ── Live stats grid — polls /api/admin/stats every 30s ── */}
       <AdminStatsGrid initialStats={initialStats} />
     </div>
   )

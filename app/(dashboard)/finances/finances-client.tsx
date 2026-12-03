@@ -251,10 +251,10 @@ export function FinancesClient() {
             Revenue & Settlements
           </span>
           <h1 className="font-display text-3xl sm:text-5xl font-bold uppercase text-foreground leading-tight tracking-tight">
-            Finances & Payouts
+            Finances &amp; Payouts
           </h1>
           <p className="font-sans text-xs text-muted-foreground">
-            Track revenue streams, inspect settlement deposits, and identify event-level performance.
+            See ticket earnings, next-day bank deposits, and sales per event.
           </p>
         </div>
 
@@ -265,7 +265,7 @@ export function FinancesClient() {
               if (activeTab === 'payouts') fetchPayouts(payoutsPage)
               if (activeTab === 'transactions') fetchPayments(paymentsPage, paymentEventFilter, paymentStatusFilter)
             }}
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground border border-border/40 hover:border-border px-3 py-2 rounded-xl bg-card transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/40 hover:border-border px-3.5 py-2 rounded-xl bg-card transition-all cursor-pointer"
             title="Refresh Data"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingOverview ? 'animate-spin' : ''}`} />
@@ -290,24 +290,27 @@ export function FinancesClient() {
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-sans text-sm font-semibold text-foreground">
                   {subaccount?.account_name || 'Bank Account Connection'}
                 </span>
                 {subaccount?.is_verified ? (
-                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-2.5 h-2.5" /> Connected (T+1)
+                  <span className="font-sans text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3" /> Connected (Next business day)
                   </span>
                 ) : (
-                  <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                    <AlertTriangle className="w-2.5 h-2.5" /> No Bank Account
+                  <span className="font-sans text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" /> No Bank Account
                   </span>
                 )}
               </div>
-              <p className="font-mono text-xs text-muted-foreground mt-0.5 wrap-break-word">
+              <p className="font-sans text-xs text-muted-foreground mt-0.5 wrap-break-word">
                 {subaccount?.bank_name ? (
                   <>
-                    {subaccount.bank_name} • Account Number: <span className="text-foreground font-semibold">{subaccount.account_number}</span> (Subaccount: <span className="break-all">{subaccount.paystack_subaccount_code}</span>)
+                    {subaccount.bank_name} · Account ending in{' '}
+                    <span className="font-mono text-foreground font-semibold">
+                      {subaccount.account_number ? `••••${subaccount.account_number.slice(-4)}` : '—'}
+                    </span>
                   </>
                 ) : (
                   'Connect your bank account to receive automatic next-day payouts from Paystack.'
@@ -445,11 +448,19 @@ export function FinancesClient() {
               Loading event revenue breakdown...
             </div>
           ) : filteredEvents.length === 0 ? (
-            <div className="text-center py-16 border border-dashed border-border/40 rounded-2xl bg-card/30">
-              <p className="font-sans text-sm font-semibold text-foreground">No events found</p>
-              <p className="font-mono text-xs text-muted-foreground mt-1">
-                Create a paid event to start tracking earnings.
-              </p>
+            <div className="text-center py-16 border border-dashed border-border/40 rounded-2xl bg-card/30 space-y-3">
+              <div>
+                <p className="font-sans text-sm font-semibold text-foreground">No events found</p>
+                <p className="font-sans text-xs text-muted-foreground mt-1">
+                  Create a paid event to start selling tickets and tracking payouts.
+                </p>
+              </div>
+              <Link
+                href="/events/new"
+                className="inline-flex items-center gap-2 bg-copper hover:bg-copper-dark text-white font-sans text-xs font-bold px-5 py-2.5 rounded-full transition-colors"
+              >
+                Create an Event
+              </Link>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -485,14 +496,14 @@ export function FinancesClient() {
                           )}
                         </div>
 
-                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-border/40 bg-stone-500/10 text-foreground shrink-0">
+                        <span className="font-sans text-[11px] font-semibold capitalize px-2.5 py-0.5 rounded-full border border-border/40 bg-stone-500/10 text-foreground shrink-0">
                           {evt.event_status}
                         </span>
                       </div>
 
                       {/* Revenue progress bar */}
                       <div className="space-y-1.5 my-3">
-                        <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
+                        <div className="flex justify-between font-sans text-xs text-muted-foreground">
                           <span>Share of total sales</span>
                           <span className="font-bold text-foreground">{percentage}%</span>
                         </div>
@@ -506,14 +517,14 @@ export function FinancesClient() {
                     </div>
 
                     {/* Breakdown metrics */}
-                    <div className="grid grid-cols-2 gap-2 pt-3 border-t border-border/30 font-mono">
+                    <div className="grid grid-cols-2 gap-2 pt-3 border-t border-border/30 font-sans">
                       <div>
-                        <span className="text-[9px] uppercase tracking-wider text-muted-foreground block">Ticket Revenue</span>
-                        <span className="text-xs font-bold text-copper">{formatNGN(evt.net_earnings_ngn)}</span>
+                        <span className="text-[11px] text-muted-foreground block">Your Net Revenue</span>
+                        <span className="font-mono text-xs font-bold text-copper">{formatNGN(evt.net_earnings_ngn)}</span>
                       </div>
                       <div>
-                        <span className="text-[9px] uppercase tracking-wider text-muted-foreground block">Paid Tickets</span>
-                        <span className="text-xs font-semibold text-foreground">{evt.paid_count} tickets</span>
+                        <span className="text-[11px] text-muted-foreground block">Paid Tickets</span>
+                        <span className="font-mono text-xs font-semibold text-foreground">{evt.paid_count} {evt.paid_count === 1 ? 'ticket' : 'tickets'}</span>
                       </div>
                     </div>
                   </div>
@@ -529,26 +540,32 @@ export function FinancesClient() {
         <div className="space-y-6">
           <div>
             <h2 className="font-sans text-lg font-bold text-foreground">Bank Payout Deposits</h2>
-            <p className="font-mono text-xs text-muted-foreground">
-              Paystack lump-sum bank settlements matched to the exact events that generated them.
+            <p className="font-sans text-xs text-muted-foreground">
+              Automatic deposits sent to your bank account, grouped by event.
             </p>
           </div>
 
           {loadingPayouts ? (
             <div className="text-center py-16 font-mono text-xs text-muted-foreground">
-              Fetching settlement payouts...
+              Fetching payout deposits...
             </div>
           ) : !payoutsData || payoutsData.payouts.length === 0 ? (
             <div className="text-center py-16 border border-dashed border-border/40 rounded-2xl bg-card/30">
-              <p className="font-sans text-sm font-semibold text-foreground">No payout settlements recorded yet</p>
-              <p className="font-mono text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                Paystack automatically reconciles settlements every hour. Payouts will appear here after your first paid event deposit is processed.
+              <p className="font-sans text-sm font-semibold text-foreground">No payout deposits yet</p>
+              <p className="font-sans text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                Paystack sends deposits automatically on the next business day after ticket sales. Deposits will appear here once processed.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               {payoutsData.payouts.map((payout) => {
                 const isExpanded = expandedPayouts[payout.id]
+                const payoutStatusLabel =
+                  payout.status === 'MATCHED'
+                    ? 'Paid Out'
+                    : payout.status === 'PENDING'
+                    ? 'Processing'
+                    : 'Needs Review'
 
                 return (
                   <div
@@ -557,30 +574,40 @@ export function FinancesClient() {
                   >
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-base font-bold text-foreground">
                             {formatNGN(payout.total_amount_ngn)}
                           </span>
 
                           <span
-                            className={`font-mono text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                            className={`font-sans text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
                               payout.status === 'MATCHED'
                                 ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
                                 : payout.status === 'PENDING'
                                 ? 'bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400'
-                                : 'bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400'
+                                : 'bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400'
                             }`}
                           >
-                            {payout.status === 'MATCHED' && <CheckCircle2 className="w-2.5 h-2.5" />}
-                            {payout.status === 'PENDING' && <Clock className="w-2.5 h-2.5" />}
-                            {payout.status === 'DISCREPANCY' && <AlertTriangle className="w-2.5 h-2.5" />}
-                            {payout.status}
+                            {payout.status === 'MATCHED' && <CheckCircle2 className="w-3 h-3" />}
+                            {payout.status === 'PENDING' && <Clock className="w-3 h-3" />}
+                            {payout.status === 'DISCREPANCY' && <AlertTriangle className="w-3 h-3" />}
+                            {payoutStatusLabel}
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground min-w-0 wrap-break-word">
+                        {payout.status === 'DISCREPANCY' && (
+                          <p className="font-sans text-xs text-red-600 dark:text-red-400">
+                            Something doesn&apos;t match in this deposit. Please{' '}
+                            <a href="mailto:support@crenelle.org" className="underline font-semibold">
+                              contact support
+                            </a>{' '}
+                            with Reference {payout.transfer_reference || payout.paystack_settlement_id}.
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-xs text-muted-foreground min-w-0 wrap-break-word">
                           <span>
-                            Settled on:{' '}
+                            Paid on:{' '}
                             <strong className="text-foreground">
                               {new Date(payout.settlement_date).toLocaleDateString('en-US', {
                                 month: 'short',
@@ -591,16 +618,16 @@ export function FinancesClient() {
                           </span>
                           {payout.transfer_reference && (
                             <span className="break-all">
-                              Ref: <strong className="text-foreground">{payout.transfer_reference}</strong>
+                              Ref: <strong className="font-mono text-foreground">{payout.transfer_reference}</strong>
                             </span>
                           )}
-                          <span className="break-all">Paystack Settlement ID: {payout.paystack_settlement_id}</span>
+                          <span className="break-all">Paystack ID: {payout.paystack_settlement_id}</span>
                         </div>
                       </div>
 
                       <button
                         onClick={() => togglePayoutExpand(payout.id)}
-                        className="inline-flex items-center gap-1.5 font-mono text-xs text-copper hover:text-copper-dark font-bold cursor-pointer self-start md:self-auto"
+                        className="inline-flex items-center gap-1.5 font-sans text-xs text-copper hover:text-copper-dark font-bold cursor-pointer self-start md:self-auto"
                       >
                         {isExpanded ? (
                           <>
@@ -617,7 +644,7 @@ export function FinancesClient() {
                     {/* Expandable Per-Event Breakdown */}
                     {isExpanded && (
                       <div className="pt-4 border-t border-border/30 space-y-3">
-                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                        <span className="font-sans text-xs font-semibold text-muted-foreground block">
                           Which events produced this deposit:
                         </span>
 
@@ -631,7 +658,7 @@ export function FinancesClient() {
                                 <span className="font-sans text-xs font-bold text-foreground block">
                                   {ev.event_name}
                                 </span>
-                                <span className="font-mono text-[10px] text-muted-foreground">
+                                <span className="font-sans text-[11px] text-muted-foreground">
                                   {ev.transaction_count} {ev.transaction_count === 1 ? 'ticket' : 'tickets'} included
                                 </span>
                               </div>
@@ -681,9 +708,9 @@ export function FinancesClient() {
         <div className="space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h2 className="font-sans text-lg font-bold text-foreground">Transaction Ledger</h2>
-              <p className="font-mono text-xs text-muted-foreground">
-                Itemized log of all guest ticket payments and transaction references.
+              <h2 className="font-sans text-lg font-bold text-foreground">Payment History</h2>
+              <p className="font-sans text-xs text-muted-foreground">
+                Every ticket purchase and payment reference across your events.
               </p>
             </div>
 
@@ -696,7 +723,7 @@ export function FinancesClient() {
                   setPaymentEventFilter(e.target.value)
                   setPaymentsPage(1)
                 }}
-                className="bg-card border border-border/40 rounded-xl text-xs px-3 py-2 font-mono text-foreground focus:outline-none focus:border-copper"
+                className="bg-card border border-border/40 rounded-xl text-xs px-3 py-2 font-sans text-foreground focus:outline-none focus:border-copper"
               >
                 <option value="">All Events</option>
                 {(overview?.by_event ?? []).map((e) => (
@@ -713,9 +740,9 @@ export function FinancesClient() {
                   setPaymentStatusFilter(e.target.value)
                   setPaymentsPage(1)
                 }}
-                className="bg-card border border-border/40 rounded-xl text-xs px-3 py-2 font-mono text-foreground focus:outline-none focus:border-copper"
+                className="bg-card border border-border/40 rounded-xl text-xs px-3 py-2 font-sans text-foreground focus:outline-none focus:border-copper"
               >
-                <option value="">Status: All (Default Paid)</option>
+                <option value="">All statuses</option>
                 <option value="paid">Paid</option>
                 <option value="refunded">Refunded</option>
                 <option value="disputed">Disputed</option>
@@ -731,21 +758,21 @@ export function FinancesClient() {
           ) : !paymentsData || paymentsData.payments.length === 0 ? (
             <div className="text-center py-16 border border-dashed border-border/40 rounded-2xl bg-card/30">
               <p className="font-sans text-sm font-semibold text-foreground">No payments found</p>
-              <p className="font-mono text-xs text-muted-foreground mt-1">
-                Try clearing your filters or check back after guests purchase tickets.
+              <p className="font-sans text-xs text-muted-foreground mt-1">
+                Try clearing your filters or check back after guests buy tickets.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               <div className="border border-border/40 rounded-2xl overflow-hidden bg-card">
                 <div className="overflow-x-auto no-scrollbar w-full max-w-full">
-                  <table className="w-full min-w-162.5 text-left font-mono text-xs">
-                    <thead className="bg-stone-500/10 border-b border-border/40 text-[10px] uppercase tracking-wider text-muted-foreground font-bold">
+                  <table className="w-full min-w-162.5 text-left font-sans text-xs">
+                    <thead className="bg-stone-500/10 border-b border-border/40 text-[11px] font-bold text-muted-foreground">
                       <tr>
-                        <th className="py-3 px-4">Payer</th>
-                        <th className="py-3 px-4">Event & Tier</th>
-                        <th className="py-3 px-4">Paystack Ref</th>
-                        <th className="py-3 px-4">Amount</th>
+                        <th className="py-3 px-4">Buyer</th>
+                        <th className="py-3 px-4">Event &amp; Tier</th>
+                        <th className="py-3 px-4">Reference &amp; Method</th>
+                        <th className="py-3 px-4">Your Net Payout</th>
                         <th className="py-3 px-4">Status</th>
                         <th className="py-3 px-4">Date</th>
                       </tr>
@@ -768,24 +795,24 @@ export function FinancesClient() {
                             </span>
                           </td>
                           <td className="py-3 px-4">
-                            <span className="text-[11px] text-foreground font-bold">{p.paystack_reference}</span>
+                            <span className="font-mono text-[11px] text-foreground font-bold">{p.paystack_reference}</span>
                             {p.paystack_channel && (
-                              <span className="text-[10px] text-muted-foreground block uppercase">
-                                Channel: {p.paystack_channel}
+                              <span className="font-sans text-[11px] text-muted-foreground block capitalize">
+                                {p.paystack_channel.replace(/_/g, ' ')}
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4 font-bold text-copper">
+                          <td className="py-3 px-4 font-mono font-bold text-copper">
                             {formatNGN((p.organiser_amount_kobo ?? 0) / 100)}
                           </td>
                           <td className="py-3 px-4">
                             <span
-                              className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block ${
+                              className={`text-[11px] font-bold capitalize px-2.5 py-0.5 rounded-full inline-block ${
                                 p.status === 'paid'
                                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                                   : p.status === 'refunded'
                                   ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                  : 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20'
                               }`}
                             >
                               {p.status}

@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { resolveEventPricing, type FeeBearer } from '@/lib/pricing'
 import type { PostgrestError, PostgrestSingleResponse } from '@supabase/supabase-js'
 import type { AgendaItem, SpeakerInfo, FAQItem, RegistrationQuestion } from '@/lib/types'
 
@@ -23,6 +24,8 @@ export interface RegisterEventInfo {
   location_url: string | null
   tiers: Array<{ id: string; name: string; price: number; currency: string }>
   platform_fee_percent: number
+  platform_fee_cap_kobo: number | null
+  fee_bearer: FeeBearer
 }
 
 export type RegisterEventResult =
@@ -56,6 +59,9 @@ interface EventRow {
   faqs: FAQItem[] | null
   registration_questions: RegistrationQuestion[] | null
   location_url: string | null
+  platform_fee_percent?: number | null
+  platform_fee_cap_kobo?: number | null
+  fee_bearer?: FeeBearer | null
 }
 
 /** Milliseconds before a Supabase query is aborted and retried. */
@@ -75,7 +81,7 @@ async function fetchEventBySlug(
     try {
       const result = await supabase
         .from('events')
-        .select('id, organizer_id, name, date, time, timezone, venue, description, status, event_type, max_registrations, auto_approve_registrations, banner_url, agenda, speakers, faqs, registration_questions, location_url')
+        .select('id, organizer_id, name, date, time, timezone, venue, description, status, event_type, max_registrations, auto_approve_registrations, banner_url, agenda, speakers, faqs, registration_questions, location_url, platform_fee_percent, platform_fee_cap_kobo, fee_bearer')
         .eq('registration_slug', slug)
         .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS))
         .single()
@@ -122,7 +128,7 @@ export async function getRegisterEvent(slug: string): Promise<RegisterEventResul
     return { error: 'not_found' }
   }
 
-  const [{ count }, { data: tiers }, { data: paymentSettings }] = await Promise.all([
+  const [{ count }, { data: tiers }] = await Promise.all([
     supabase
       .from('attendees')
       .select('id', { count: 'exact', head: true })
@@ -136,12 +142,13 @@ export async function getRegisterEvent(slug: string): Promise<RegisterEventResul
       .is('deleted_at', null)
       .eq('is_public', true)
       .order('created_at', { ascending: true }),
-    supabase
-      .from('organizer_payment_settings')
-      .select('platform_fee_percent')
-      .eq('organizer_id', event.organizer_id)
-      .maybeSingle(),
   ])
+
+  const pricing = resolveEventPricing({
+    platform_fee_percent: event.platform_fee_percent ?? undefined,
+    platform_fee_cap_kobo: event.platform_fee_cap_kobo,
+    fee_bearer: event.fee_bearer ?? undefined,
+  })
 
   return {
     event: {
@@ -163,7 +170,9 @@ export async function getRegisterEvent(slug: string): Promise<RegisterEventResul
       registration_questions: (event.registration_questions as RegistrationQuestion[]) || [],
       location_url: event.location_url || null,
       tiers: tiers ?? [],
-      platform_fee_percent: paymentSettings?.platform_fee_percent ?? 5,
+      platform_fee_percent: pricing.platform_fee_percent,
+      platform_fee_cap_kobo: pricing.platform_fee_cap_kobo,
+      fee_bearer: pricing.fee_bearer,
     },
   }
 }

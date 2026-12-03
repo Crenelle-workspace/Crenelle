@@ -310,6 +310,61 @@ describe('submitRegistration', () => {
     })
   })
 
+  it('allows joining the waitlist without ticket_tier_id when a paid event is at max_registrations capacity', async () => {
+    let insertedPayload: Record<string, unknown> | null = null
+    const mockEvent = { id: 'event-1', event_type: 'open', status: 'published', max_registrations: 10 }
+    mockCreateAdminClient.mockReturnValue({
+      from: vi.fn((table: string) => {
+        if (table === 'events') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: mockEvent, error: null }),
+          }
+        }
+        if (table === 'email_unsubscribes') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            ilike: vi.fn().mockReturnThis(),
+            not: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }
+        }
+        if (table === 'ticket_tiers') {
+          const paidTier = { id: 'tier-paid', price: 500000, is_public: true, deleted_at: null }
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: paidTier, error: null }),
+            then: (resolve: (v: unknown) => unknown) => resolve({ data: [paidTier], error: null }),
+          }
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          not: vi.fn().mockResolvedValue({ count: 10, error: null }),
+          insert: vi.fn((payload: Record<string, unknown>) => {
+            insertedPayload = payload
+            return {
+              select: vi.fn().mockReturnValue({
+                single: vi.fn().mockResolvedValue({ data: { id: 'att-waitlist' }, error: null }),
+              }),
+            }
+          }),
+        }
+      }),
+    })
+
+    const fd = makeFormData({ email: uniqueEmail(), full_name: 'Waitlist Guest' })
+    const result = await submitRegistration('event-1', fd)
+    expect(result).toMatchObject({ success: true, waitlisted: true, waitlistReason: 'registration_cap' })
+    expect(insertedPayload).toMatchObject({
+      registration_status: 'waitlist',
+      waitlist_reason: 'registration_cap',
+      ticket_tier_id: null,
+    })
+  })
+
   it('allows registration without a tier when the event only has free tiers', async () => {
     mockCreateAdminClient.mockReturnValue(
       mockClientWithTier({ id: 'tier-free', price: 0, is_public: true, deleted_at: null }),
@@ -765,5 +820,235 @@ describe('bulkRejectRegistrations', () => {
     expect(result).toEqual({ error: 'Selected registrants have already been accepted and cannot be rejected' })
   })
 })
+
+describe('Wave B free-seat allowance & waitlist_reason isolation', () => {
+  it('parks 100%-coupon / auto-approved registrant in waitlist with waitlist_reason=free_seat_allowance when seat allowance is exhausted', async () => {
+    const updatePayloads: Array<Record<string, unknown>> = []
+    const mockEvent = {
+      id: 'event-1',
+      event_type: 'open',
+      status: 'published',
+      max_registrations: null,
+      auto_approve_registrations: true,
+    }
+
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn((fn: string) => {
+        if (fn === 'validate_and_apply_coupon') {
+          return Promise.resolve({
+            data: { valid: true, coupon_id: 'cpn-free', discount_kobo: 500_000, final_price_kobo: 0 },
+            error: null,
+          })
+        }
+        if (fn === 'increment_coupon_usage') {
+          return Promise.resolve({ data: true, error: null })
+        }
+        return Promise.resolve({ data: null, error: null })
+      }),
+      from: vi.fn((table: string) => {
+        if (table === 'events') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: mockEvent, error: null }),
+          }
+        }
+        if (table === 'email_unsubscribes') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            ilike: vi.fn().mockReturnThis(),
+            not: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }
+        }
+        if (table === 'ticket_tiers') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { id: 'tier-paid', price: 500_000, is_public: true, deleted_at: null },
+              error: null,
+            }),
+          }
+        }
+        if (table === 'attendees') {
+          return {
+            insert: vi.fn().mockReturnValue({
+              select: vi.fn().mockReturnValue({
+                single: vi.fn().mockResolvedValue({
+                  data: { id: 'att-coupon-101', registration_status: 'accepted' },
+                  error: null,
+                }),
+              }),
+            }),
+            update: vi.fn((payload: Record<string, unknown>) => {
+              updatePayloads.push(payload)
+              return { eq: vi.fn().mockResolvedValue({ error: null }) }
+            }),
+          }
+        }
+        if (table === 'invitations') {
+          return {
+            insert: vi.fn().mockReturnValue({
+              select: vi.fn().mockReturnValue({
+                single: vi.fn().mockResolvedValue({
+                  data: null,
+                  error: { message: 'free_seat_allowance_exceeded' },
+                }),
+              }),
+            }),
+          }
+        }
+        return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() }
+      }),
+    })
+
+    const fd = makeFormData({
+      email: uniqueEmail(),
+      full_name: 'Coupon Seat 101',
+      ticket_tier_id: 'tier-paid',
+      coupon_code: 'VIP100',
+    })
+    const result = await submitRegistration('event-1', fd)
+    expect(result).toEqual({
+      success: true,
+      waitlisted: true,
+      waitlistReason: 'free_seat_allowance',
+    })
+    expect(updatePayloads).toContainEqual({
+      registration_status: 'waitlist',
+      waitlist_reason: 'free_seat_allowance',
+    })
+  })
+
+  it('reverts registration_status and returns FREE_SEAT_ALLOWANCE_EXCEEDED when acceptRegistration hits seat limit', async () => {
+    const updateCalls: Array<Record<string, unknown>> = []
+    mockCreateClient.mockResolvedValue({
+      rpc: vi.fn().mockResolvedValue({
+        data: {
+          event_id: 'event-1',
+          pricing_version: 'v2_2026',
+          total_access_seats: 100,
+          paid_access_seats: 0,
+          free_access_seats: 100,
+          included_free_seats: 100,
+          purchased_free_seats: 0,
+          total_free_allowance: 100,
+          remaining_free_seats: 0,
+          is_unlimited: false,
+          block_size: 100,
+          block_price_kobo: 500_000,
+          currency: 'NGN',
+        },
+        error: null,
+      }),
+      from: vi.fn((table: string) => {
+        if (table === 'attendees') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({
+              data: {
+                id: 'att-pending-1',
+                name: 'Pending Guest',
+                email: 'p@x.com',
+                phone: null,
+                registration_status: 'pending',
+                waitlist_reason: null,
+                ticket_tier_id: null,
+              },
+              error: null,
+            }),
+            update: vi.fn((payload: Record<string, unknown>) => {
+              updateCalls.push(payload)
+              return { eq: vi.fn().mockResolvedValue({ error: null }) }
+            }),
+          }
+        }
+        if (table === 'invitations') {
+          return {
+            insert: vi.fn().mockReturnValue({
+              select: vi.fn().mockReturnValue({
+                single: vi.fn().mockResolvedValue({
+                  data: null,
+                  error: { message: 'free_seat_allowance_exceeded' },
+                }),
+              }),
+            }),
+          }
+        }
+        return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() }
+      }),
+    })
+
+    const result = await acceptRegistration('att-pending-1', 'event-1')
+    expect(result).toMatchObject({
+      code: 'FREE_SEAT_ALLOWANCE_EXCEEDED',
+      requiredSeats: 1,
+      remainingFreeSeats: 0,
+      blocksNeeded: 1,
+    })
+    // First update sets 'accepted', second reverts to 'pending'
+    expect(updateCalls[1]).toEqual({
+      registration_status: 'pending',
+      waitlist_reason: null,
+    })
+  })
+
+  it('skips free_seat_allowance waitlisted rows during rejectRegistration auto-promotion', async () => {
+    const promotedIds: string[] = []
+    mockCreateClient.mockResolvedValue({
+      rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+      from: vi.fn((table: string) => {
+        if (table === 'attendees') {
+          return {
+            select: vi.fn((cols?: string) => {
+              if (cols === 'id, waitlist_reason') {
+                return {
+                  eq: vi.fn().mockReturnThis(),
+                  order: vi.fn().mockReturnThis(),
+                  limit: vi.fn().mockResolvedValue({
+                    data: [
+                      { id: 'att-seat-blocked', waitlist_reason: 'free_seat_allowance' },
+                      { id: 'att-cap-overflow', waitlist_reason: 'registration_cap' },
+                    ],
+                    error: null,
+                  }),
+                }
+              }
+              return {
+                eq: vi.fn().mockReturnThis(),
+                single: vi.fn().mockResolvedValue({ data: { registration_status: 'pending' }, error: null }),
+              }
+            }),
+            update: vi.fn((payload: Record<string, unknown>) => ({
+              eq: vi.fn((col: string, val: string) => {
+                if (payload.registration_status === 'pending' && col === 'id') {
+                  promotedIds.push(val)
+                  return Promise.resolve({ error: null })
+                }
+                return { neq: vi.fn().mockResolvedValue({ error: null }) }
+              }),
+            })),
+          }
+        }
+        if (table === 'events') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: { max_registrations: 50 }, error: null }),
+          }
+        }
+        return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() }
+      }),
+    })
+
+    const result = await rejectRegistration('att-to-reject', 'event-1')
+    expect(result).toEqual({ success: true })
+    // Must skip att-seat-blocked and promote att-cap-overflow!
+    expect(promotedIds).toEqual(['att-cap-overflow'])
+  })
+})
+
 
 

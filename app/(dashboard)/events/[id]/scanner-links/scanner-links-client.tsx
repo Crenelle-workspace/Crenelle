@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useEffect, useCallback, useTransition, useRef } from 'react'
+import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { Plus, Copy, Check, ToggleLeft, ToggleRight, Trash2, Link2, Lock, Loader2 } from 'lucide-react'
+import { Plus, Copy, Check, ToggleLeft, ToggleRight, Trash2, Link2, Lock, Loader2, ExternalLink, MessageCircle } from 'lucide-react'
 import { createScannerLink, toggleScannerLink, deleteScannerLink } from '@/app/actions/scanner-links'
 import { createClient } from '@/lib/supabase/client'
 import { fieldCls, labelCls } from '@/lib/form-styles'
@@ -113,11 +114,11 @@ export default function ScannerLinksClient({ canManage }: { canManage: boolean }
   return (
     <div>
       {/* Section header + New Link button */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 border-b-2 border-foreground/10 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 border-b-2 border-foreground/10 pb-6">
         <SectionHeader
           eyebrow="Door Scanner Links"
           title="Scanner Links"
-          subtitle={loading ? "Loading scanner links..." : "Share these links with ushers — no login needed"}
+          subtitle={loading ? "Loading scanner links..." : "Share these links with door ushers — no account or app download needed"}
         />
 
         {canManage ? (
@@ -134,7 +135,7 @@ export default function ScannerLinksClient({ canManage }: { canManage: boolean }
               </DialogHeader>
               <form action={handleCreate} className="flex flex-col gap-5 mt-2">
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="sl-label" className={labelCls}>Gate / Label</label>
+                  <label htmlFor="sl-label" className={labelCls}>Entrance / Gate Name</label>
                   <input
                     id="sl-label"
                     name="label"
@@ -142,8 +143,8 @@ export default function ScannerLinksClient({ canManage }: { canManage: boolean }
                     defaultValue="Main Entrance"
                     className={fieldCls}
                   />
-                  <p className="font-sans text-[10px] text-muted-foreground/60 uppercase tracking-wide">
-                    Helps identify which usher is at which gate
+                  <p className="font-sans text-xs text-muted-foreground">
+                    Helps you see which gate each usher is scanning from.
                   </p>
                 </div>
                 <Button
@@ -166,18 +167,33 @@ export default function ScannerLinksClient({ canManage }: { canManage: boolean }
           </Dialog>
         ) : (
           <div className="flex items-center gap-2">
-            <ReadOnlyPill mode="view-only" label="SCANNER LINKS // VIEW-ONLY" />
+            <ReadOnlyPill mode="view-only" label="View only" />
             <Button
               disabled
               variant="outline"
-              className="opacity-60 cursor-not-allowed gap-2 text-xs font-bold rounded-full select-none"
-              title="Creating scanner links requires Scanner Manager or Co-Organizer role"
+              className="opacity-60 cursor-not-allowed gap-2 text-xs font-bold rounded-full"
+              title="Creating scanner links requires a Scanner Manager or Co-Organiser role"
             >
               <Lock className="h-3.5 w-3.5 text-copper" />
               Create Link (Restricted)
             </Button>
           </div>
         )}
+      </div>
+
+      {/* How to use + Team cross-hint upfront */}
+      <div className="mb-6 border-l-2 border-copper bg-copper/6 p-4 rounded-r-2xl space-y-1.5">
+        <p className="font-sans text-xs text-foreground/80 leading-relaxed">
+          <span className="font-semibold text-copper">How it works:</span>{' '}
+          Send a scanner link to your gate ushers via WhatsApp or SMS. They simply open it in their phone browser to start scanning tickets — no app download or Crenelle login required.
+        </p>
+        <p className="font-sans text-[11px] text-muted-foreground leading-relaxed">
+          Need someone to help manage the guest list or admin dashboard instead? Add them under{' '}
+          <Link href={`/events/${eventId}/team`} className="text-copper font-semibold hover:underline">
+            Team
+          </Link>
+          .
+        </p>
       </div>
 
       {/* Link list */}
@@ -207,7 +223,7 @@ export default function ScannerLinksClient({ canManage }: { canManage: boolean }
         <EmptyState
           icon={<Link2 className="h-10 w-10" />}
           title="No Scanner Links Yet"
-          subtitle={canManage ? "Create a scanner link and share it with your door ushers on event day." : "No scanner links have been created for this event yet. Only Scanner Managers and the Event Owner can generate links."}
+          subtitle={canManage ? "Create a scanner link and share it with your door ushers on event day." : "No scanner links have been created for this event yet. Ask a Scanner Manager or the Event Owner to create one."}
           action={
             canManage ? (
               <Button
@@ -222,101 +238,118 @@ export default function ScannerLinksClient({ canManage }: { canManage: boolean }
           }
         />
       ) : (
-        <div className="flex flex-col gap-3 select-none">
-          {links.map((link) => (
-            <div
-              key={link.id}
-              className="bg-card/40 backdrop-blur-md border border-border/40 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 hover:border-copper/40 transition-all duration-300 shadow-sm"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-3 mb-1.5">
-                  <span className="font-sans text-base font-bold text-foreground">{link.label}</span>
-                  <span
-                    className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
-                      link.is_active
-                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-stone-500/10 border-border/30 text-muted-foreground'
-                    }`}
-                    aria-label={`Status: ${link.is_active ? 'Active' : 'Inactive'}`}
-                  >
-                    {link.is_active ? 'Active' : 'Inactive'}
-                  </span>
+        <div className="flex flex-col gap-3">
+          {links.map((link) => {
+            const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`Door scanner link for ${link.label}: ${scanUrl(link.token)}`)}`
+            return (
+              <div
+                key={link.id}
+                className="bg-card/40 backdrop-blur-md border border-border/40 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4 hover:border-copper/40 transition-all duration-300 shadow-sm"
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-3 mb-1.5">
+                    <span className="font-sans text-base font-bold text-foreground">{link.label}</span>
+                    <span
+                      className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                        link.is_active
+                          ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-stone-500/10 border-border/30 text-muted-foreground'
+                      }`}
+                      aria-label={`Status: ${link.is_active ? 'Active' : 'Inactive'}`}
+                    >
+                      {link.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                  <p className="font-sans text-xs text-muted-foreground/80 truncate">
+                    {scanUrl(link.token)}
+                  </p>
                 </div>
-                <p className="font-sans text-xs text-muted-foreground/80 truncate">
-                  {scanUrl(link.token)}
-                </p>
-              </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                {/* Copy — always available */}
-                <button
-                  onClick={() => copyLink(link.token, link.id)}
-                  aria-label={`Copy link for ${link.label}`}
-                  className="inline-flex items-center gap-1.5 font-sans text-xs font-bold text-foreground border border-border/40 hover:border-copper/40 hover:text-copper px-4 py-2 rounded-full transition-all cursor-pointer"
-                >
-                  {copiedLinkId === link.id ? (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {/* Copy — always available */}
+                  <button
+                    onClick={() => copyLink(link.token, link.id)}
+                    aria-label={`Copy link for ${link.label}`}
+                    className="inline-flex items-center gap-1.5 font-sans text-xs font-bold text-foreground border border-border/40 hover:border-copper/40 hover:text-copper px-3.5 py-2 rounded-full transition-all cursor-pointer"
+                  >
+                    {copiedLinkId === link.id ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy Link
+                      </>
+                    )}
+                  </button>
+
+                  {/* Open scanner in new tab */}
+                  <a
+                    href={`/scan/${link.token}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open scanner for ${link.label}`}
+                    className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-foreground border border-border/40 hover:border-copper/40 hover:text-copper px-3.5 py-2 rounded-full transition-all"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    Open
+                  </a>
+
+                  {/* Share via WhatsApp */}
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Share ${link.label} scanner link via WhatsApp`}
+                    className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 px-3.5 py-2 rounded-full transition-all"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    WhatsApp
+                  </a>
+
+                  {/* Toggle + Delete — only for scanner_manager / owner */}
+                  {canManage && (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-500" />
-                      Copied!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Link
+                      <button
+                        onClick={() => handleToggle(link)}
+                        disabled={togglingLinkId === link.id}
+                        aria-label={`${link.is_active ? 'Deactivate' : 'Activate'} ${link.label}`}
+                        className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-muted-foreground border border-border/40 hover:border-foreground/30 hover:text-foreground px-3.5 py-2 rounded-full transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        {togglingLinkId === link.id ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin text-copper" />
+                            Updating...
+                          </>
+                        ) : link.is_active ? (
+                          <>
+                            <ToggleRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            Deactivate
+                          </>
+                        ) : (
+                          <>
+                            <ToggleLeft className="h-4 w-4" />
+                            Activate
+                          </>
+                        )}
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(link)}
+                        aria-label={`Delete scanner link ${link.label}`}
+                        className="inline-flex items-center justify-center font-sans text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/20 hover:border-red-500/50 hover:bg-red-500/10 px-3 py-2 rounded-full transition-all cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </>
                   )}
-                </button>
-
-                {/* Toggle + Delete — only for scanner_manager / owner */}
-                {canManage && (
-                  <>
-                    <button
-                      onClick={() => handleToggle(link)}
-                      disabled={togglingLinkId === link.id}
-                      aria-label={`${link.is_active ? 'Deactivate' : 'Activate'} ${link.label}`}
-                      className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-muted-foreground border border-border/40 hover:border-foreground/30 hover:text-foreground px-3.5 py-2 rounded-full transition-all cursor-pointer disabled:opacity-50"
-                    >
-                      {togglingLinkId === link.id ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin text-copper" />
-                          Updating...
-                        </>
-                      ) : link.is_active ? (
-                        <>
-                          <ToggleRight className="h-4 w-4 text-emerald-500" />
-                          Deactivate
-                        </>
-                      ) : (
-                        <>
-                          <ToggleLeft className="h-4 w-4" />
-                          Activate
-                        </>
-                      )}
-                    </button>
-                    <button
-                      onClick={() => setDeleteTarget(link)}
-                      aria-label={`Delete scanner link ${link.label}`}
-                      className="inline-flex items-center justify-center font-sans text-xs font-semibold text-red-500 border border-red-500/20 hover:border-red-500/50 hover:bg-red-500/10 px-3 py-2 rounded-full transition-all cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </>
-                )}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
-
-      {/* Info panel */}
-      <div className="mt-8 border-l-2 border-copper bg-copper/6 p-5 rounded-r-2xl">
-        <p className="font-sans text-xs text-foreground/70 leading-relaxed">
-          <span className="font-semibold text-copper">How to use:</span>{' '}
-          Copy a link and send it to your usher via WhatsApp or SMS.
-          They open it on their phone browser — no app download, no login required.
-          The link only works for this event.
-        </p>
-      </div>
 
       {/* Delete link confirmation */}
       {canManage && (
@@ -327,7 +360,7 @@ export default function ScannerLinksClient({ canManage }: { canManage: boolean }
           description="This action cannot be undone."
           subject={deleteTarget?.label}
           subjectLabel="Scanner Link"
-          body="Deleting this link will immediately revoke usher access. Any usher using this link will be blocked from scanning."
+          body="Deleting this link will immediately turn off scanning on this link. Any usher using it will be blocked."
           confirmLabel="Delete Link"
           isPending={isDeleting}
           onConfirm={() => {

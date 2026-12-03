@@ -9,9 +9,9 @@ export function SettingsSidebar() {
 
   const navItems = [
     {
-      label: 'Sender Profiles',
-      href: '/settings/sender-profiles',
-      icon: Mail,
+      label: 'General',
+      href: '/settings/general',
+      icon: Sliders,
       disabled: false,
     },
     {
@@ -21,15 +21,15 @@ export function SettingsSidebar() {
       disabled: false,
     },
     {
-      label: 'General',
-      href: '/settings/general',
-      icon: Sliders,
-      disabled: false,
-    },
-    {
       label: 'Payments',
       href: '/settings/payments',
       icon: CreditCard,
+      disabled: false,
+    },
+    {
+      label: 'Email Sender',
+      href: '/settings/sender-profiles',
+      icon: Mail,
       disabled: false,
     },
   ]

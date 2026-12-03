@@ -7,6 +7,13 @@ import { generateSlug } from '@/lib/utils/slug'
 
 
 
+function mapEventDbError(message: string): string {
+  if (message.includes('PAID_EVENT_REQUIRES_SUBACCOUNT')) {
+    return 'Connect and verify your payout bank account in Settings → Payments before publishing an event with paid tickets.'
+  }
+  return message
+}
+
 function sanitizeHttpUrl(raw: string | null | undefined): string | null {
   if (!raw) return null
   const trimmed = raw.trim()
@@ -88,7 +95,7 @@ export async function createEvent(formData: FormData) {
     .select()
     .single()
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapEventDbError(error.message) }
 
   revalidatePath('/events')
   if (data.registration_slug) {
@@ -116,7 +123,7 @@ export async function updateEvent(id: string, formData: FormData) {
   // Fetch current event to check the current banner_url before updating
   const { data: currentEvent } = await supabase
     .from('events')
-    .select('banner_url, registration_slug')
+    .select('banner_url, registration_slug, date')
     .eq('id', id)
     .single()
 
@@ -136,7 +143,7 @@ export async function updateEvent(id: string, formData: FormData) {
   const eventDate = formData.get('date') as string
   const eventTz = (formData.get('timezone') as string) || 'Africa/Lagos'
 
-  if (eventDate) {
+  if (eventDate && eventDate !== (currentEvent as { date?: string } | null)?.date) {
     let todayStr: string
     try {
       todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: eventTz }).format(new Date())
@@ -211,7 +218,7 @@ export async function updateEvent(id: string, formData: FormData) {
     .update(updateData)
     .eq('id', id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapEventDbError(error.message) }
 
   // Clean up old banner from storage if it has changed
   if (currentEvent && currentEvent.banner_url !== newBannerUrl) {
@@ -239,7 +246,7 @@ export async function updateEventEmailTheme(id: string, theme: string) {
     .update({ email_theme: theme })
     .eq('id', id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapEventDbError(error.message) }
 
   revalidatePath(`/events/${id}`)
   revalidatePath(`/events/${id}/email`)
@@ -258,7 +265,7 @@ export async function deleteEvent(id: string) {
 
   const { error } = await supabase.from('events').delete().eq('id', id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapEventDbError(error.message) }
 
   // Clean up physical banner file if it exists in Supabase Storage
   if (currentEvent?.banner_url) {
@@ -281,7 +288,7 @@ export async function updateEventStatus(id: string, status: string) {
     .update({ status })
     .eq('id', id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapEventDbError(error.message) }
 
   revalidatePath('/events')
   revalidatePath(`/events/${id}`)
@@ -297,7 +304,7 @@ export async function toggleAutoApprove(id: string, autoApprove: boolean) {
     .update({ auto_approve_registrations: autoApprove })
     .eq('id', id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: mapEventDbError(error.message) }
 
   revalidatePath(`/events/${id}`)
   revalidatePath(`/events/${id}/registrations`)

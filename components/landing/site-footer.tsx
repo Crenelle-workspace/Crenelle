@@ -42,8 +42,9 @@ const SOCIAL_LINKS = [
 ];
 
 const PRODUCT_LINKS: Array<[string, string]> = [
+  ["/#showcase", "Formats"],
   ["/#features", "Features"],
-  ["/#process", "How it works"],
+  ["/#lifecycle", "How it works"],
   ["/pricing", "Pricing"],
   ["/faq", "FAQ"],
 ];
@@ -110,20 +111,34 @@ export function SiteFooter({ className }: { className?: string }) {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-12 md:gap-8">
           {/* ── Brand ── */}
           <div className="md:col-span-4 space-y-6">
-            <Link href="/" className="inline-flex items-center" aria-label="Crenelle — home">
+            <Link href="/" className="inline-flex items-center gap-2.5" aria-label="Crenelle — home">
               <Image
-                src="/Brand Logos/CRENELLE FULLH W.png"
-                alt="Crenelle"
-                width={180}
-                height={40}
-                className="h-7 w-auto hidden dark:block object-contain"
+                src="/Brand Logos/CRENELLE ICON W.png"
+                alt=""
+                width={28}
+                height={28}
+                className="h-6 w-auto hidden dark:block object-contain"
               />
               <Image
-                src="/Brand Logos/CRENELLE FULLH B.png"
+                src="/Brand Logos/CRENELLE ICON.png"
+                alt=""
+                width={28}
+                height={28}
+                className="h-6 w-auto block dark:hidden object-contain"
+              />
+              <Image
+                src="/Brand Logos/CRENELLE WORDMARK W.png"
                 alt="Crenelle"
-                width={180}
-                height={40}
-                className="h-7 w-auto block dark:hidden object-contain"
+                width={116}
+                height={16}
+                className="h-3.5 w-auto hidden dark:block object-contain"
+              />
+              <Image
+                src="/Brand Logos/CRENELLE WORDMARK B.png"
+                alt="Crenelle"
+                width={116}
+                height={16}
+                className="h-3.5 w-auto block dark:hidden object-contain"
               />
             </Link>
 
@@ -252,6 +267,27 @@ export function SiteFooter({ className }: { className?: string }) {
           <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground/50">
             {COMPANY_LOCATION}
           </span>
+        </div>
+
+        {/* ── Monumental Studio Wordmark Band ── */}
+        <div
+          aria-hidden="true"
+          className="mt-12 pt-4 select-none pointer-events-none overflow-hidden [mask-image:linear-gradient(to_bottom,black_25%,transparent_100%)]"
+        >
+          <Image
+            src="/Brand Logos/CRENELLE WORDMARK W.png"
+            alt=""
+            width={1400}
+            height={220}
+            className="w-full h-auto hidden dark:block opacity-[0.11] object-contain"
+          />
+          <Image
+            src="/Brand Logos/CRENELLE WORDMARK B.png"
+            alt=""
+            width={1400}
+            height={220}
+            className="w-full h-auto block dark:hidden opacity-[0.09] object-contain"
+          />
         </div>
       </div>
     </footer>

@@ -21,8 +21,11 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { SectionHeader } from '@/components/section-header'
 import { EmptyState } from '@/components/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SeatAllowanceCard } from '@/components/capacity/seat-allowance-card'
+import { BuyCapacityModal } from '@/components/capacity/buy-capacity-modal'
+import { FREE_SEAT_ALLOWANCE_ERROR_CODE, type SeatAllowanceExceededDetails } from '@/lib/seat-allowance'
 import { toast } from 'sonner'
-import type { Event, TicketTier, RegistrationQuestion } from '@/lib/types'
+import type { Event, TicketTier, RegistrationQuestion, WaitlistReason } from '@/lib/types'
 
 interface Registration {
   id: string
@@ -31,6 +34,7 @@ interface Registration {
   email: string
   phone: string | null
   status: 'pending' | 'accepted' | 'rejected' | 'waitlist'
+  waitlist_reason?: WaitlistReason | null
   created_at: string
   ticket_tier?: TicketTier | null
   payment_status?: 'paid' | 'pending' | 'failed' | 'refunded' | 'abandoned' | 'unpaid' | 'free'
@@ -45,6 +49,7 @@ interface AttendeeRow {
   email: string
   phone: string | null
   registration_status: Registration['status']
+  waitlist_reason?: WaitlistReason | null
   created_at: string
   ticket_tier?: TicketTier | null
   payments?: { status: string; created_at: string }[]
@@ -86,6 +91,33 @@ export default function RegistrationsPage({
   // Answers sheet state
   const [answersTarget, setAnswersTarget] = useState<Registration | null>(null)
   const [eventQuestions, setEventQuestions] = useState<RegistrationQuestion[]>([])
+  const [capacityModal, setCapacityModal] = useState<{
+    open: boolean
+    blocks: number
+    blockSize?: number
+    blockPriceKobo?: number
+    message: string | null
+  }>({ open: false, blocks: 1, message: null })
+
+  function promptCapacityIfExceeded(result: unknown): result is SeatAllowanceExceededDetails {
+    if (
+      result &&
+      typeof result === 'object' &&
+      'code' in result &&
+      (result as { code?: string }).code === FREE_SEAT_ALLOWANCE_ERROR_CODE
+    ) {
+      const details = result as SeatAllowanceExceededDetails
+      setCapacityModal({
+        open: true,
+        blocks: details.blocksNeeded,
+        blockSize: details.blockSize,
+        blockPriceKobo: details.blockPriceKobo,
+        message: details.error,
+      })
+      return true
+    }
+    return false
+  }
 
   const loadData = useCallback(async () => {
     try {
@@ -141,6 +173,7 @@ export default function RegistrationsPage({
           email: a.email,
           phone: a.phone,
           status: a.registration_status,
+          waitlist_reason: a.waitlist_reason ?? null,
           created_at: a.created_at,
           ticket_tier: a.ticket_tier ?? null,
           payment_status: paymentStatus,
@@ -189,6 +222,10 @@ export default function RegistrationsPage({
     setIsSubmitting(true)
     try {
       const result = await acceptRegistration(acceptTarget.id, eventId)
+      if (promptCapacityIfExceeded(result)) {
+        setAcceptTarget(null)
+        return
+      }
       if (result?.error) {
         toast.error(result.error)
       } else if (result?.warning) {
@@ -265,6 +302,9 @@ export default function RegistrationsPage({
     setResendingId(reg.id)
     try {
       const result = await resendAttendeePass(reg.id, eventId)
+      if (promptCapacityIfExceeded(result)) {
+        return
+      }
       if (result?.error) {
         toast.error(result.error)
       } else if (result?.warning) {
@@ -287,6 +327,9 @@ export default function RegistrationsPage({
     setPromotingId(reg.id)
     try {
       const result = await promoteFromWaitlist(reg.id, eventId)
+      if (promptCapacityIfExceeded(result)) {
+        return
+      }
       if (result?.error) toast.error(result.error)
       else {
         toast.success(`${reg.full_name} moved to pending`)
@@ -304,6 +347,10 @@ export default function RegistrationsPage({
     setIsSubmitting(true)
     try {
       const res = await bulkAcceptRegistrations(selectedIds, eventId)
+      if (promptCapacityIfExceeded(res)) {
+        setBulkAcceptOpen(false)
+        return
+      }
       if (res?.error) {
         toast.error(res.error)
       } else {
@@ -477,7 +524,7 @@ export default function RegistrationsPage({
                 aria-label="Export registrations and question answers"
               >
                 <Download className="h-4 w-4 text-copper" />
-                Export Answers
+                Export Registrations
                 <ChevronDown className="h-3 w-3 opacity-60 ml-0.5" />
               </Button>
             </DropdownMenuTrigger>
@@ -584,13 +631,20 @@ export default function RegistrationsPage({
         </div>
       )}
 
+      {canManageGuests && (
+        <SeatAllowanceCard eventId={eventId} variant="banner" refreshSignal={counts.accepted} />
+      )}
+
       {/* Filters & Selection Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6">
         <div className="flex gap-0 border border-border/40 rounded-xl overflow-x-auto max-w-full no-scrollbar shrink-0">
           {(['all', 'pending', 'accepted', 'rejected', 'waitlist'] as const).map((f) => (
             <button
               key={f}
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f)
+                setSelectedIds([])
+              }}
               className={`font-sans text-xs px-3.5 sm:px-4 py-2 transition-colors shrink-0 whitespace-nowrap ${
                 filter === f
                   ? 'bg-foreground text-background font-bold'
@@ -603,7 +657,7 @@ export default function RegistrationsPage({
         </div>
 
         <div className="flex items-center gap-2 flex-1 sm:max-w-md justify-end">
-          {counts.pending > 0 && (
+          {canManageGuests && counts.pending > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -753,12 +807,17 @@ export default function RegistrationsPage({
                       {reg.payment_status}
                     </span>
                   </div>
-                  <div className="flex justify-center">
+                  <div className="flex flex-col items-center gap-1">
                     <span
                       className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border text-center w-23 truncate ${statusBadge(reg.status)}`}
                     >
                       {reg.status}
                     </span>
+                    {reg.status === 'waitlist' && reg.waitlist_reason === 'free_seat_allowance' && (
+                      <span className="font-mono text-[9px] font-bold uppercase tracking-tight text-copper">
+                        Needs Seats
+                      </span>
+                    )}
                   </div>
                   <span className="font-sans text-xs text-muted-foreground whitespace-nowrap text-right pr-2">
                     {new Date(reg.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
@@ -850,7 +909,20 @@ export default function RegistrationsPage({
                       </>
                     )}
                     {reg.status === 'rejected' && (
-                      <XCircle className="h-4 w-4 text-red-600/70 dark:text-red-400/70 shrink-0" />
+                      <>
+                        {canManageGuests && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2.5 text-[11px] gap-1 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 rounded-full shrink-0"
+                            onClick={() => handleAccept(reg)}
+                            aria-label={`Accept ${reg.full_name}`}
+                          >
+                            <Check className="h-3 w-3" /> Accept
+                          </Button>
+                        )}
+                        <XCircle className="h-4 w-4 text-red-600/70 dark:text-red-400/70 shrink-0" />
+                      </>
                     )}
                     {reg.status === 'waitlist' && counts.waitlist > 0 && (
                       <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -903,6 +975,11 @@ export default function RegistrationsPage({
                           <span className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border text-center ${statusBadge(reg.status)}`}>
                             {reg.status}
                           </span>
+                          {reg.status === 'waitlist' && reg.waitlist_reason === 'free_seat_allowance' && (
+                            <span className="font-mono text-[9px] font-bold uppercase tracking-tight px-2 py-0.5 rounded-full border border-copper/40 bg-copper/10 text-copper">
+                              Needs Seats
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -978,6 +1055,41 @@ export default function RegistrationsPage({
                         </span>
                       </div>
                     )
+                  )}
+                  {reg.status === 'accepted' && canManageGuests && (
+                    <div className="flex items-center justify-end pt-2 border-t border-border/20 pl-7">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={resendingId === reg.id}
+                        className="h-8 px-3 text-xs gap-1.5 text-copper border border-copper/30 hover:bg-copper/10 rounded-full"
+                        onClick={() => handleResendPass(reg)}
+                      >
+                        {resendingId === reg.id ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-copper" />
+                            Sending...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" />
+                            Resend Pass
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
+                  {reg.status === 'rejected' && canManageGuests && (
+                    <div className="flex items-center justify-end pt-2 border-t border-border/20 pl-7">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-3 text-xs gap-1.5 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 rounded-full"
+                        onClick={() => handleAccept(reg)}
+                      >
+                        <Check className="h-3.5 w-3.5" /> Accept
+                      </Button>
+                    </div>
                   )}
                   {/* Mobile answers button */}
                   {eventQuestions.length > 0 && reg.custom_answers && (
@@ -1057,10 +1169,10 @@ export default function RegistrationsPage({
         open={!!rejectTarget}
         onOpenChange={(open) => !open && setRejectTarget(null)}
         title="Reject Registration"
-        description="This action cannot be undone."
+        description="Confirm rejection"
         subject={rejectTarget?.full_name}
         subjectLabel="Registrant"
-        body="This person will not receive an invitation. You can revisit this later if needed."
+        body="This person will not receive an invitation. You can revisit or accept them later if needed."
         confirmLabel="Reject Registration"
         isPending={isSubmitting}
         onConfirm={confirmReject}
@@ -1246,6 +1358,17 @@ export default function RegistrationsPage({
           </>
         )}
       </div>
+      {canManageGuests && (
+        <BuyCapacityModal
+          open={capacityModal.open}
+          onOpenChange={(open) => setCapacityModal((prev) => ({ ...prev, open }))}
+          eventId={eventId}
+          initialBlocks={capacityModal.blocks}
+          blockSize={capacityModal.blockSize}
+          blockPriceKobo={capacityModal.blockPriceKobo}
+          reasonMessage={capacityModal.message}
+        />
+      )}
     </div>
   )
 }

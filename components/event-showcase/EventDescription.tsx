@@ -6,13 +6,17 @@ import { SectionShell, SectionHeader } from './ShowcaseSection'
 import { renderInlineContent } from '@/lib/render-inline'
 
 
-function renderFormattedContent(content: string) {
+export function renderFormattedContent(content: string) {
   const paragraphs = content.split(/\n\s*\n/)
   let firstParaSeen = false
 
   return paragraphs.map((para, i) => {
     const trimmed = para.trim()
     if (!trimmed) return null
+
+    if (trimmed === '---') {
+      return <hr key={i} className="my-6 border-border/50" />
+    }
 
     if (trimmed.startsWith('# ')) {
       return (

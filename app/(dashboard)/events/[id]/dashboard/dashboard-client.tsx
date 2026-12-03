@@ -511,10 +511,10 @@ export default function LiveDashboardPage({ role }: { role?: string }) {
   }, [eventId, loadData])
 
   const venueCapacity = event?.capacity && event.capacity > 0 ? event.capacity : null
-  const effectiveCapacity = venueCapacity ? Math.max(venueCapacity, totalSeats, arrived) : Math.max(totalSeats, arrived, 1)
-  const arrivalRate = totalSeats > 0 ? Math.min(100, Math.round((arrivedSeats / totalSeats) * 100)) : (arrived > 0 ? 100 : 0)
+  const effectiveCapacity = venueCapacity ? Math.max(venueCapacity, totalSeats, arrivedSeats) : Math.max(totalSeats, arrivedSeats, 1)
+  const arrivalRate = totalSeats > 0 ? Math.min(100, Math.round((arrivedSeats / totalSeats) * 100)) : (arrivedSeats > 0 ? 100 : 0)
   const pendingSeats = Math.max(0, totalSeats - arrivedSeats)
-  const capacityUsagePct = Math.min(100, Math.round((arrived / effectiveCapacity) * 100))
+  const capacityUsagePct = Math.min(100, Math.round((arrivedSeats / effectiveCapacity) * 100))
 
   if (loading) {
     return (
@@ -664,27 +664,27 @@ export default function LiveDashboardPage({ role }: { role?: string }) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border/40 rounded-2xl overflow-hidden" role="list" aria-label="Attendance statistics">
         <StatCard
           icon={<Users className="h-5 w-5 text-copper" aria-hidden="true" />}
-          label="Total Seats"
+          label={venueCapacity ? "Venue Capacity" : "Expected Guests"}
           value={venueCapacity ?? totalSeats}
-          subtext={venueCapacity ? `${totalSeats} seats invited` : "Configured capacity"}
+          subtext={venueCapacity ? `${totalSeats} spots on guest list` : "Total spots on guest list"}
         />
         <StatCard
           icon={<UserCheck className="h-5 w-5 text-copper" aria-hidden="true" />}
-          label="Invited Guests"
+          label="Guest Passes"
           value={totalInvited}
-          subtext="Cards generated"
+          subtext={`${totalSeats} ${totalSeats === 1 ? 'spot' : 'spots'} total`}
         />
         <StatCard
           icon={<TrendingUp className="h-5 w-5 text-emerald-500" aria-hidden="true" />}
-          label="Admitted"
-          value={arrived}
-          subtext={`${arrivedSeats} seats represented`}
+          label="Checked In"
+          value={arrivedSeats}
+          subtext={`${arrived} ${arrived === 1 ? 'pass' : 'passes'} scanned`}
         />
         <StatCard
           icon={<Clock className="h-5 w-5 text-amber-500" aria-hidden="true" />}
           label="Attendance Rate"
           value={`${arrivalRate}%`}
-          subtext="Of invitations attended"
+          subtext="Of guest spots arrived"
         />
       </div>
 
@@ -692,7 +692,7 @@ export default function LiveDashboardPage({ role }: { role?: string }) {
       <div>
         <div className="flex justify-between items-end mb-2">
           <span className="font-sans text-xs font-semibold text-muted-foreground">Capacity Usage</span>
-          <span className="font-sans text-xs font-bold text-copper">{arrived} / {effectiveCapacity}</span>
+          <span className="font-sans text-xs font-bold text-copper">{arrivedSeats} / {effectiveCapacity} spots</span>
         </div>
         <div
           className="w-full h-4 bg-card border border-border/40 rounded-full relative p-0.5 overflow-hidden"
@@ -762,8 +762,8 @@ export default function LiveDashboardPage({ role }: { role?: string }) {
                       {new Date(entry.scanned_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
-                  <span className="font-sans text-xs font-bold text-emerald-500 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
-                    {entry.invitation?.party_size > 1 ? `+${entry.invitation.party_size}` : '1 guest'}
+                  <span className="font-sans text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
+                    {entry.invitation?.party_size === 1 ? '1 guest' : `${entry.invitation?.party_size ?? 1} guests`}
                   </span>
                 </div>
               ))}
@@ -776,9 +776,13 @@ export default function LiveDashboardPage({ role }: { role?: string }) {
           <h3 className="font-sans text-xl font-bold text-foreground mb-4">
             Not Yet Arrived <span className="text-muted-foreground font-normal">({pending.length})</span>
           </h3>
-          {pending.length === 0 ? (
+          {totalInvited === 0 ? (
+            <div className="py-12 border border-dashed border-border/40 rounded-2xl flex items-center justify-center">
+              <p className="font-sans text-xs font-medium text-muted-foreground">No guests added yet</p>
+            </div>
+          ) : pending.length === 0 ? (
             <div className="py-12 border border-emerald-500/20 bg-emerald-500/5 rounded-2xl flex items-center justify-center">
-              <p className="font-sans text-xs font-bold text-emerald-500">All guests have arrived!</p>
+              <p className="font-sans text-xs font-bold text-emerald-600 dark:text-emerald-400">All guests have arrived!</p>
             </div>
           ) : (
             <div className="flex flex-col gap-2 max-h-96 overflow-y-auto pr-1">
@@ -794,8 +798,8 @@ export default function LiveDashboardPage({ role }: { role?: string }) {
                       {p.seat_info && <span>{p.seat_info}</span>}
                     </p>
                   </div>
-                  <span className="font-sans text-xs font-bold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full">
-                    +{p.party_size}
+                  <span className="font-sans text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full">
+                    {p.party_size === 1 ? '1 guest' : `${p.party_size} guests`}
                   </span>
                 </div>
               ))}

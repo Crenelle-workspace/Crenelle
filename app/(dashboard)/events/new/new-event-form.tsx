@@ -110,22 +110,18 @@ export function NewEventForm({ profiles: initialProfiles }: NewEventFormProps) {
         </span>
         <h1 className="font-sans text-4xl font-bold tracking-tight text-foreground">Create Event</h1>
         <p className="font-sans text-xs text-muted-foreground mt-2 leading-relaxed max-w-xl">
-          {eventType === 'closed' ? (
+          New events start as <span className="font-bold text-foreground">Draft</span> so you can finish setup in private.
+          {eventType === 'open' && (
             <>
-              New events start as <span className="font-bold text-foreground">Draft</span>.
-              Set to <span className="font-bold text-foreground">Published</span> when your guest list is ready,
-              then <span className="font-bold text-copper">Live</span> on event day to open usher camera scanning.
+              {' '}Public events include a shareable registration link once you publish.
             </>
-          ) : (
-            <>
-              <span className="font-bold text-foreground">Public</span> events generate a public registration page.
-              Guests sign up online, you review applications, and approved guests receive QR pass cards.
-            </>
-          )}
+          )}{' '}
+          Switch to <span className="font-bold text-foreground">Published</span> when ready, and{' '}
+          <span className="font-bold text-copper">Live</span> on event day to open door scanning.
         </p>
       </div>
 
-      <form action={handleSubmit} className="bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-8 sm:p-10 shadow-2xl flex flex-col gap-6 select-none">
+      <form action={handleSubmit} className="bg-card/40 backdrop-blur-xl border border-border/40 rounded-3xl p-6 sm:p-10 shadow-2xl flex flex-col gap-6">
         {error && (
           <div role="alert" aria-live="assertive" className="border-l-2 border-red-500 bg-red-500/10 px-4 py-3 rounded-r-xl font-sans text-xs text-red-600 dark:text-red-400 font-medium leading-relaxed">
             {error}
@@ -135,7 +131,7 @@ export function NewEventForm({ profiles: initialProfiles }: NewEventFormProps) {
         {/* Event Type Selector */}
         <div className="flex flex-col gap-2">
           <span className={labelCls}>Event Access Type *</span>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setEventType('closed')}
@@ -151,7 +147,7 @@ export function NewEventForm({ profiles: initialProfiles }: NewEventFormProps) {
               <div className="text-left">
                 <p className="font-sans text-base font-semibold leading-none">Invite-Only</p>
                 <p className={`font-sans text-[10.5px] mt-1 leading-normal ${eventType === 'closed' ? 'text-foreground/90 font-medium' : 'text-stone-600 dark:text-stone-300 font-medium'}`}>
-                  You manage and upload guest lists directly.
+                  You add or import your guest list directly.
                 </p>
               </div>
             </button>
@@ -170,7 +166,7 @@ export function NewEventForm({ profiles: initialProfiles }: NewEventFormProps) {
               <div className="text-left">
                 <p className="font-sans text-base font-semibold leading-none">Public Event</p>
                 <p className={`font-sans text-[10.5px] mt-1 leading-normal ${eventType === 'open' ? 'text-foreground/90 font-medium' : 'text-stone-600 dark:text-stone-300 font-medium'}`}>
-                  Generates public registration & checkout link.
+                  Creates a public sign-up &amp; ticket page link.
                 </p>
               </div>
             </button>
@@ -189,7 +185,7 @@ export function NewEventForm({ profiles: initialProfiles }: NewEventFormProps) {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
             <label htmlFor="new-ev-date" className={labelCls}>Date *</label>
             <input
@@ -206,15 +202,15 @@ export function NewEventForm({ profiles: initialProfiles }: NewEventFormProps) {
             <input id="new-ev-time" name="time" type="time" className={fieldCls} />
             {/* Timezone: auto-detected, shown as hint with optional override */}
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-mono text-[9px] uppercase tracking-widest text-foreground/40">
-                Timezone: {timezone}
+              <span className="font-sans text-[11px] text-muted-foreground">
+                Timezone: {timezone.replace(/_/g, ' ')}
               </span>
               <button
                 type="button"
                 onClick={() => setShowTzPicker((v) => !v)}
-                className="font-mono text-[9px] uppercase tracking-widest text-signal/70 hover:text-signal underline underline-offset-2 transition-colors"
+                className="font-sans text-[11px] font-medium text-copper hover:underline underline-offset-2 transition-colors cursor-pointer"
               >
-                {showTzPicker ? 'close' : 'change?'}
+                {showTzPicker ? 'Close' : 'Change'}
               </button>
             </div>
             {showTzPicker && (
@@ -244,123 +240,38 @@ export function NewEventForm({ profiles: initialProfiles }: NewEventFormProps) {
           />
         </div>
 
-        <div className="flex flex-col gap-2">
-          <label htmlFor="new-ev-capacity" className={labelCls}>Total Capacity</label>
-          <input
-            id="new-ev-capacity"
-            name="capacity"
-            type="number"
-            min="1"
-            placeholder="e.g. 300"
-            className={fieldCls}
-          />
-          <p className={hintCls}>Maximum number of people allowed in</p>
-        </div>
-
         {/* Open event specific fields */}
         {eventType === 'open' && (
-          <div className="flex flex-col gap-4 border-2 border-signal/20 bg-signal/5 p-4">
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-signal font-bold">
-              OPEN EVENT SETTINGS
+          <div className="flex flex-col gap-4 border border-copper/25 bg-copper/5 rounded-2xl p-4">
+            <p className="font-sans text-xs font-bold text-copper">
+              Public Registration Settings
             </p>
 
-            <div className="flex flex-col gap-2">
-              <label htmlFor="new-ev-max-reg" className={labelCls}>Max Registrations</label>
-              <input
-                id="new-ev-max-reg"
-                name="max_registrations"
-                type="number"
-                min="1"
-                placeholder="Leave empty for unlimited"
-                className={fieldCls}
-              />
-              <p className={hintCls}>Cap on how many people can sign up (leave empty for no limit)</p>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-start gap-3">
               <input
                 id="new-ev-auto-approve"
                 name="auto_approve_registrations"
                 type="checkbox"
                 value="true"
-                className="h-4 w-4 rounded border-border text-copper focus:ring-copper cursor-pointer"
+                className="h-4 w-4 mt-0.5 rounded border-border text-copper focus:ring-copper cursor-pointer"
               />
               <div>
                 <label htmlFor="new-ev-auto-approve" className="font-sans text-xs font-bold text-foreground cursor-pointer">
-                  Auto-Approve Registrations
+                  Accept sign-ups automatically
                 </label>
                 <p className={hintCls}>
-                  Automatically accept registrations upon submission and dispatch pass codes without manual review.
+                  Send QR passes immediately after someone signs up without waiting for your manual approval.
                 </p>
               </div>
             </div>
 
-            <div className="border-l-4 border-signal/40 pl-3">
-              <p className="font-mono text-[9px] text-foreground/60 uppercase tracking-wide leading-relaxed">
-                When published, a unique registration link will be generated.
-                Share it publicly — users can register without creating an account.
-              </p>
-            </div>
+            <p className="font-sans text-[11px] text-muted-foreground leading-relaxed border-l-2 border-copper/40 pl-3">
+              When you publish this event, you will get a public registration link to share. Guests can sign up without creating an account.
+            </p>
           </div>
         )}
 
         <EventBannerInput />
-
-        {/* ── Sending Identity ── */}
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <label htmlFor="new-ev-sender-profile" className={labelCls}>
-              Sending Identity
-            </label>
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-              className="font-mono text-[10px] font-bold uppercase tracking-widest text-copper hover:underline inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="size-3" /> Create New Profile
-            </button>
-          </div>
-
-          {profilesList.length === 0 ? (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-dashed border-copper/30 bg-copper/5 p-4 rounded-2xl">
-              <div className="flex items-center gap-3">
-                <Mail className="size-4 text-copper shrink-0" aria-hidden="true" />
-                <p className="font-sans text-xs text-muted-foreground">
-                  No sender profiles created yet.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(true)}
-                className="font-sans text-xs font-semibold uppercase tracking-wider text-background bg-copper px-4 py-2 rounded-xl hover:opacity-90 transition-opacity cursor-pointer shrink-0"
-              >
-                + Create Profile On-The-Spot
-              </button>
-            </div>
-          ) : (
-            <select
-              id="new-ev-sender-profile"
-              name="sender_profile_id"
-              className={fieldCls}
-              value={selectedProfileId}
-              onChange={(e) => setSelectedProfileId(e.target.value)}
-            >
-              <option value="">
-                {defaultProfile
-                  ? `Default — ${defaultProfile.display_name}`
-                  : 'Use account default'}
-              </option>
-              {profilesList.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.display_name} ({p.reply_to}){p.is_default ? ' — default' : ''}
-                </option>
-              ))}
-            </select>
-          )}
-          <p className={hintCls}>
-            Which brand or organisation sends emails for this event
-          </p>
-        </div>
 
         <div className="flex flex-col gap-2">
           <label htmlFor="ev-desc" className={labelCls}>Description</label>
@@ -369,6 +280,101 @@ export function NewEventForm({ profiles: initialProfiles }: NewEventFormProps) {
             placeholder="Tell attendees what to expect…"
           />
         </div>
+
+        <details className="rounded-2xl border border-border/50 bg-card/30 p-4 group">
+          <summary className="font-sans text-xs font-bold text-foreground cursor-pointer select-none flex items-center justify-between list-none">
+            <span>More Options (Capacity &amp; Email Sender)</span>
+            <span className="font-sans text-[11px] font-normal text-muted-foreground group-open:hidden">Optional</span>
+          </summary>
+
+          <div className="flex flex-col gap-5 mt-4 pt-4 border-t border-border/30">
+            <div className="flex flex-col gap-2">
+              <label htmlFor="new-ev-capacity" className={labelCls}>Total Venue Capacity (optional)</label>
+              <input
+                id="new-ev-capacity"
+                name="capacity"
+                type="number"
+                min="1"
+                placeholder="e.g. 300"
+                className={fieldCls}
+              />
+              <p className={hintCls}>The physical room or venue limit shown on your live door dashboard.</p>
+            </div>
+
+            {eventType === 'open' && (
+              <div className="flex flex-col gap-2">
+                <label htmlFor="new-ev-max-reg" className={labelCls}>Max Online Sign-Ups (optional)</label>
+                <input
+                  id="new-ev-max-reg"
+                  name="max_registrations"
+                  type="number"
+                  min="1"
+                  placeholder="Leave empty for unlimited"
+                  className={fieldCls}
+                />
+                <p className={hintCls}>
+                  Caps how many people can sign up through your public link (waitlist starts after this). Leave blank to allow unlimited sign-ups up to your guest allowance.
+                </p>
+              </div>
+            )}
+
+            {/* ── Email Sender (optional) ── */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <label htmlFor="new-ev-sender-profile" className={labelCls}>
+                  Email Sender (optional)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(true)}
+                  className="font-sans text-[11px] font-bold text-copper hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="size-3" /> Add Email Sender
+                </button>
+              </div>
+
+              {profilesList.length === 0 ? (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-dashed border-copper/30 bg-copper/5 p-4 rounded-2xl">
+                  <div className="flex items-center gap-3">
+                    <Mail className="size-4 text-copper shrink-0" aria-hidden="true" />
+                    <p className="font-sans text-xs text-muted-foreground">
+                      Uses Crenelle default sender unless you add your own brand name and reply email.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(true)}
+                    className="font-sans text-xs font-semibold text-white bg-copper px-4 py-2 rounded-xl hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                  >
+                    + Add Sender
+                  </button>
+                </div>
+              ) : (
+                <select
+                  id="new-ev-sender-profile"
+                  name="sender_profile_id"
+                  className={fieldCls}
+                  value={selectedProfileId}
+                  onChange={(e) => setSelectedProfileId(e.target.value)}
+                >
+                  <option value="">
+                    {defaultProfile
+                      ? `Default — ${defaultProfile.display_name}`
+                      : 'Use account default'}
+                  </option>
+                  {profilesList.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.display_name} ({p.reply_to}){p.is_default ? ' — default' : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <p className={hintCls}>
+                The sender name and reply-to address shown on ticket emails for this event.
+              </p>
+            </div>
+          </div>
+        </details>
 
         <div className="flex gap-3 pt-4 border-t border-border/30">
           <Button

@@ -49,11 +49,11 @@ export async function GET() {
       eventIds.length > 0
         ? admin
             .from('payments')
-            .select('id, event_id, amount_kobo, platform_fee_kobo, organiser_amount_kobo, currency, status')
+            .select('id, event_id, amount_kobo, ticket_value_kobo, gross_checkout_surcharge_kobo, platform_fee_kobo, organiser_amount_kobo, currency, status')
             .in('event_id', eventIds)
             .in('status', ['paid', 'refunded', 'disputed'])
         : Promise.resolve({
-            data: [] as { id: string; event_id: string; amount_kobo: number; platform_fee_kobo: number; organiser_amount_kobo: number; currency: string; status: string }[],
+            data: [] as { id: string; event_id: string; amount_kobo: number; ticket_value_kobo: number | null; gross_checkout_surcharge_kobo: number | null; platform_fee_kobo: number; organiser_amount_kobo: number; currency: string; status: string }[],
             error: null,
           }),
 
@@ -78,21 +78,25 @@ export async function GET() {
     const refundedPayments = allPayments.filter(p => p.status === 'refunded')
     const disputedPayments = allPayments.filter(p => p.status === 'disputed')
 
-    const lifetimeGrossKobo    = paidPayments.reduce((s, p) => s + (p.amount_kobo ?? 0), 0)
-    const lifetimePlatformKobo = paidPayments.reduce((s, p) => s + (p.platform_fee_kobo ?? 0), 0)
-    const lifetimeNetKobo      = paidPayments.reduce((s, p) => s + (p.organiser_amount_kobo ?? 0), 0)
+    const lifetimeGrossKobo       = paidPayments.reduce((s, p) => s + (p.amount_kobo ?? 0), 0)
+    const lifetimeTicketValueKobo = paidPayments.reduce((s, p) => s + (p.ticket_value_kobo ?? p.organiser_amount_kobo ?? 0), 0)
+    const lifetimePlatformKobo    = paidPayments.reduce((s, p) => s + (p.gross_checkout_surcharge_kobo ?? p.platform_fee_kobo ?? 0), 0)
+    const lifetimeNetKobo         = paidPayments.reduce((s, p) => s + (p.organiser_amount_kobo ?? 0), 0)
 
     const lifetime = {
-      paid_count:         paidPayments.length,
-      refunded_count:     refundedPayments.length,
-      disputed_count:     disputedPayments.length,
-      gross_revenue_kobo: lifetimeGrossKobo,
-      platform_fees_kobo: lifetimePlatformKobo,
-      net_earnings_kobo:  lifetimeNetKobo,
-      gross_revenue_ngn:  lifetimeGrossKobo    / 100,
-      platform_fees_ngn:  lifetimePlatformKobo / 100,
-      net_earnings_ngn:   lifetimeNetKobo      / 100,
-      currency:           'NGN',
+      paid_count:          paidPayments.length,
+      refunded_count:      refundedPayments.length,
+      disputed_count:      disputedPayments.length,
+      ticket_value_kobo:   lifetimeTicketValueKobo,
+      gross_revenue_kobo:  lifetimeGrossKobo,
+      gross_surcharge_kobo: lifetimePlatformKobo,
+      platform_fees_kobo:  lifetimePlatformKobo,
+      net_earnings_kobo:   lifetimeNetKobo,
+      ticket_value_ngn:    lifetimeTicketValueKobo / 100,
+      gross_revenue_ngn:   lifetimeGrossKobo       / 100,
+      platform_fees_ngn:   lifetimePlatformKobo    / 100,
+      net_earnings_ngn:    lifetimeNetKobo         / 100,
+      currency:            'NGN',
     }
 
     // ── Per-event revenue rollup ─────────────────────────────────
@@ -110,26 +114,30 @@ export async function GET() {
 
     const by_event = (events ?? []).map(event => {
       const { paid: evtPaid, all: evtAll } = paymentsByEvent.get(event.id) ?? { paid: [], all: [] }
-      const grossKobo    = evtPaid.reduce((s, p) => s + (p.amount_kobo ?? 0), 0)
-      const platformKobo = evtPaid.reduce((s, p) => s + (p.platform_fee_kobo ?? 0), 0)
-      const netKobo      = evtPaid.reduce((s, p) => s + (p.organiser_amount_kobo ?? 0), 0)
+      const grossKobo       = evtPaid.reduce((s, p) => s + (p.amount_kobo ?? 0), 0)
+      const ticketValueKobo = evtPaid.reduce((s, p) => s + (p.ticket_value_kobo ?? p.organiser_amount_kobo ?? 0), 0)
+      const platformKobo    = evtPaid.reduce((s, p) => s + (p.gross_checkout_surcharge_kobo ?? p.platform_fee_kobo ?? 0), 0)
+      const netKobo         = evtPaid.reduce((s, p) => s + (p.organiser_amount_kobo ?? 0), 0)
 
       return {
-        event_id:           event.id,
-        event_name:         event.name,
-        event_date:         event.date,
-        event_status:       event.status,
-        registration_slug:  event.registration_slug,
-        paid_count:         evtPaid.length,
-        refunded_count:     evtAll.filter(p => p.status === 'refunded').length,
-        disputed_count:     evtAll.filter(p => p.status === 'disputed').length,
-        gross_revenue_kobo: grossKobo,
-        platform_fees_kobo: platformKobo,
-        net_earnings_kobo:  netKobo,
-        gross_revenue_ngn:  grossKobo    / 100,
-        platform_fees_ngn:  platformKobo / 100,
-        net_earnings_ngn:   netKobo      / 100,
-        currency:           'NGN',
+        event_id:             event.id,
+        event_name:           event.name,
+        event_date:           event.date,
+        event_status:         event.status,
+        registration_slug:    event.registration_slug,
+        paid_count:           evtPaid.length,
+        refunded_count:       evtAll.filter(p => p.status === 'refunded').length,
+        disputed_count:       evtAll.filter(p => p.status === 'disputed').length,
+        ticket_value_kobo:    ticketValueKobo,
+        gross_revenue_kobo:   grossKobo,
+        gross_surcharge_kobo: platformKobo,
+        platform_fees_kobo:   platformKobo,
+        net_earnings_kobo:    netKobo,
+        ticket_value_ngn:     ticketValueKobo / 100,
+        gross_revenue_ngn:    grossKobo       / 100,
+        platform_fees_ngn:    platformKobo    / 100,
+        net_earnings_ngn:     netKobo         / 100,
+        currency:             'NGN',
       }
     }).sort((a, b) => b.gross_revenue_kobo - a.gross_revenue_kobo)
 

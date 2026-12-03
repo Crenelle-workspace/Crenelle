@@ -1,5 +1,3 @@
-import Link from 'next/link'
-import { Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getCoHostedEvents } from '@/app/actions/team'
 import { EventsDashboardClient } from './events-dashboard'
@@ -130,19 +128,12 @@ export default async function EventsPage() {
             </span>
           </div>
           <h1 className="font-display text-3xl sm:text-5xl font-bold uppercase text-foreground leading-[0.95] tracking-tight">
-            Event Manifest
+            Your Events
           </h1>
           <p className="font-sans text-xs text-muted-foreground pt-0.5">
             {totalEvents} {totalEvents === 1 ? 'event' : 'events'} managed across your workspace
           </p>
         </div>
-
-        <Link href="/events/new" className="lg:hidden self-start sm:self-auto">
-          <button className="inline-flex items-center gap-2 bg-copper hover:bg-copper-dark text-white font-sans text-xs font-bold px-5 py-3 rounded-full transition-all duration-300 shadow-md shadow-copper/20 cursor-pointer">
-            <Plus className="w-4 h-4" />
-            Create Event
-          </button>
-        </Link>
       </div>
 
       <EventsDashboardClient

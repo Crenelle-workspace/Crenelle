@@ -1,11 +1,13 @@
 'use client'
 
+import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { Plus, LogOut } from 'lucide-react'
 import { logout } from '@/app/actions/auth'
 import { ModeToggle } from '@/components/mode-toggle'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import type { SidebarEvent } from './dashboard-sidebar'
 
 const EVENT_SUB_TABS: Record<string, string> = {
@@ -14,14 +16,14 @@ const EVENT_SUB_TABS: Record<string, string> = {
   guests: 'Guests',
   dashboard: 'Live Dashboard',
   'scanner-links': 'Scanner Links',
-  email: 'Email',
-  cards: 'Passes',
+  email: 'Email Theme',
+  cards: 'Print Passes',
   team: 'Team',
   edit: 'Edit',
 }
 
 const SETTINGS_TABS: Record<string, string> = {
-  'sender-profiles': 'Sender Profiles',
+  'sender-profiles': 'Email Sender',
   account: 'Account',
   general: 'General',
   payments: 'Payments',
@@ -33,6 +35,8 @@ interface DashboardTopbarProps {
 
 export function DashboardTopbar({ events = [] }: DashboardTopbarProps) {
   const pathname = usePathname()
+  const [signOutOpen, setSignOutOpen] = useState(false)
+  const [isSigningOut, startSignOut] = useTransition()
 
   // Calculate hierarchical breadcrumbs
   const crumbs: Array<{ label: string; href?: string }> = [
@@ -64,7 +68,7 @@ export function DashboardTopbar({ events = [] }: DashboardTopbarProps) {
   } else if (pathname.startsWith('/finances')) {
     crumbs.push({ label: 'Finances' })
   } else if (pathname.startsWith('/settings')) {
-    crumbs.push({ label: 'Settings', href: '/settings/sender-profiles' })
+    crumbs.push({ label: 'Settings', href: '/settings/general' })
     const settingKey = pathname.replace('/settings/', '')
     if (settingKey && SETTINGS_TABS[settingKey]) {
       crumbs.push({ label: SETTINGS_TABS[settingKey] })
@@ -137,7 +141,7 @@ export function DashboardTopbar({ events = [] }: DashboardTopbarProps) {
             Finances
           </Link>
           <Link
-            href="/settings/sender-profiles"
+            href="/settings/general"
             className={`font-sans text-xs font-bold px-3 py-1.5 rounded-full transition-colors ${
               pathname.startsWith('/settings')
                 ? 'bg-foreground text-background shadow-xs'
@@ -193,29 +197,42 @@ export function DashboardTopbar({ events = [] }: DashboardTopbarProps) {
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         <Link
           href="/events/new"
-          className="inline-flex items-center gap-1.5 font-sans text-xs font-bold text-white bg-copper hover:bg-copper-dark px-3.5 sm:px-4 py-2 rounded-full transition-all duration-300 shadow-md shadow-copper/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper/40"
+          className="hidden md:inline-flex items-center gap-1.5 font-sans text-xs font-bold text-white bg-copper hover:bg-copper-dark px-3.5 sm:px-4 py-2 rounded-full transition-all duration-300 shadow-md shadow-copper/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper/40"
           aria-label="New Event"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden xs:inline">New Event</span>
+          <span>New Event</span>
         </Link>
 
         <ModeToggle />
 
         {/* Mobile & Tablet Sign out button (< lg) */}
         <div className="lg:hidden">
-          <form action={logout}>
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center p-2 rounded-full text-muted-foreground hover:text-foreground border border-border/40 hover:border-border hover:bg-stone-500/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper/40"
-              aria-label="Sign out"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={() => setSignOutOpen(true)}
+            className="inline-flex items-center justify-center p-2 rounded-full text-muted-foreground hover:text-foreground border border-border/40 hover:border-border hover:bg-stone-500/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper/40"
+            aria-label="Sign out"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <ConfirmDialog
+            open={signOutOpen}
+            onOpenChange={setSignOutOpen}
+            title="Sign out"
+            description="You can sign back in anytime."
+            body="Are you sure you want to sign out of your Crenelle account?"
+            confirmLabel="Sign out"
+            isPending={isSigningOut}
+            onConfirm={() => {
+              startSignOut(() => {
+                void logout()
+              })
+            }}
+          />
         </div>
       </div>
     </header>
   )
 }
-

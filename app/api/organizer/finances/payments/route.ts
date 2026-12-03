@@ -102,6 +102,8 @@ export async function GET(request: NextRequest) {
           id,
           paystack_reference,
           amount_kobo,
+          ticket_value_kobo,
+          gross_checkout_surcharge_kobo,
           platform_fee_kobo,
           organiser_amount_kobo,
           currency,
@@ -187,24 +189,28 @@ export async function GET(request: NextRequest) {
     // 3. Summary for the filtered result set (all matching rows, not just this page)
     //    Fetch aggregate values for the full filtered set
     const { data: allMatchedIds } = await buildBase()
-      .select('amount_kobo, platform_fee_kobo, organiser_amount_kobo, status')
+      .select('amount_kobo, ticket_value_kobo, gross_checkout_surcharge_kobo, platform_fee_kobo, organiser_amount_kobo, status')
 
     const paidRows = (allMatchedIds ?? []).filter(p => p.status === 'paid')
-    const grossKobo    = paidRows.reduce((s, p) => s + (p.amount_kobo ?? 0), 0)
-    const platformKobo = paidRows.reduce((s, p) => s + (p.platform_fee_kobo ?? 0), 0)
-    const netKobo      = paidRows.reduce((s, p) => s + (p.organiser_amount_kobo ?? 0), 0)
+    const grossKobo       = paidRows.reduce((s, p) => s + (p.amount_kobo ?? 0), 0)
+    const ticketValueKobo = paidRows.reduce((s, p) => s + (p.ticket_value_kobo ?? p.organiser_amount_kobo ?? 0), 0)
+    const platformKobo    = paidRows.reduce((s, p) => s + (p.gross_checkout_surcharge_kobo ?? p.platform_fee_kobo ?? 0), 0)
+    const netKobo         = paidRows.reduce((s, p) => s + (p.organiser_amount_kobo ?? 0), 0)
 
     const summary = {
-      paid_count:         paidRows.length,
-      refunded_count:     (allMatchedIds ?? []).filter(p => p.status === 'refunded').length,
-      disputed_count:     (allMatchedIds ?? []).filter(p => p.status === 'disputed').length,
-      gross_kobo:         grossKobo,
-      platform_fees_kobo: platformKobo,
-      net_earnings_kobo:  netKobo,
-      gross_ngn:          grossKobo    / 100,
-      platform_fees_ngn:  platformKobo / 100,
-      net_earnings_ngn:   netKobo      / 100,
-      currency:           'NGN',
+      paid_count:           paidRows.length,
+      refunded_count:       (allMatchedIds ?? []).filter(p => p.status === 'refunded').length,
+      disputed_count:       (allMatchedIds ?? []).filter(p => p.status === 'disputed').length,
+      ticket_value_kobo:    ticketValueKobo,
+      gross_kobo:           grossKobo,
+      gross_surcharge_kobo: platformKobo,
+      platform_fees_kobo:   platformKobo,
+      net_earnings_kobo:    netKobo,
+      ticket_value_ngn:     ticketValueKobo / 100,
+      gross_ngn:            grossKobo       / 100,
+      platform_fees_ngn:    platformKobo    / 100,
+      net_earnings_ngn:     netKobo         / 100,
+      currency:             'NGN',
     }
 
     return NextResponse.json({

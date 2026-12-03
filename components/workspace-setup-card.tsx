@@ -43,8 +43,8 @@ export function WorkspaceSetupCard({ status }: WorkspaceSetupCardProps) {
     },
     {
       id: 'sender',
-      label: 'Sender Profile',
-      desc: 'Define branded "From:" display name and reply-to email.',
+      label: 'Email Sender',
+      desc: 'Choose the brand name and reply email shown on guest emails.',
       isComplete: status.hasSenderProfile,
       requiredTag: 'Recommended',
       href: '/settings/sender-profiles',
@@ -141,14 +141,14 @@ export function WorkspaceSetupCard({ status }: WorkspaceSetupCardProps) {
               href={item.href}
               className={`group flex items-start gap-3.5 p-4 rounded-2xl border transition-all duration-300 ${
                 item.isComplete
-                  ? 'border-emerald-500/20 bg-emerald-500/5 text-foreground'
-                  : 'border-border/50 bg-stone-900/20 hover:border-copper/40 hover:bg-copper/5 text-foreground'
+                  ? 'border-emerald-500/25 bg-emerald-500/5 text-foreground'
+                  : 'border-border/50 bg-background/70 dark:bg-stone-900/30 hover:border-copper/40 hover:bg-copper/5 text-foreground'
               }`}
             >
               <div
                 className={`p-2.5 rounded-xl shrink-0 ${
                   item.isComplete
-                    ? 'bg-emerald-500/10 text-emerald-400'
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                     : 'bg-copper/10 text-copper group-hover:scale-105 transition-transform'
                 }`}
               >
@@ -161,14 +161,14 @@ export function WorkspaceSetupCard({ status }: WorkspaceSetupCardProps) {
                     {item.label}
                   </h3>
                   {item.isComplete ? (
-                    <span className="font-mono text-[9px] font-bold text-emerald-400 uppercase tracking-widest shrink-0">
+                    <span className="font-mono text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest shrink-0">
                       Done
                     </span>
                   ) : item.requiredTag ? (
                     <span
                       className={`font-mono text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${
                         item.requiredTag.includes('Required')
-                          ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25'
                           : 'bg-muted text-muted-foreground border border-border/40'
                       }`}
                     >
