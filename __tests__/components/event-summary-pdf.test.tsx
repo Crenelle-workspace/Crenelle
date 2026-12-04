@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import React from 'react'
+import { renderToBuffer } from '@react-pdf/renderer'
 import { EventSummaryReport } from '@/components/event-summary-pdf'
+import { AdminRevenueReport } from '@/components/admin-revenue-pdf'
 
 describe('EventSummaryReport Component', () => {
   it('renders a full report structure with all rich platform features', () => {
@@ -251,5 +253,87 @@ describe('EventSummaryReport Component', () => {
 
     const reportElement = <EventSummaryReport event={null} stats={emptyStats} />
     expect(reportElement).toBeDefined()
+  })
+
+  it('renders EventSummaryReport and AdminRevenueReport to valid PDF buffers', async () => {
+    const eventBuffer = await renderToBuffer(
+      <EventSummaryReport
+        event={{
+          name: 'Avengers: Doomsday Preview',
+          date: '2026-12-05',
+          time: '15:00',
+          timezone: 'Africa/Lagos',
+          venue: 'Filmhouse Cinema',
+          capacity: 1,
+          event_type: 'open',
+        }}
+        stats={{
+          totalSeats: 1,
+          totalInvited: 1,
+          arrived: 0,
+          arrivedSeats: 0,
+          pendingSeats: 1,
+          arrivalRate: 0,
+          peakCheckInTime: 'N/A',
+          entranceStats: [{ label: 'Main Entrance', count: 0 }],
+          recentEntries: [],
+          registrationFunnel: {
+            totalApplications: 1,
+            accepted: 1,
+            pending: 0,
+            waitlist: 0,
+            rejected: 0,
+            sources: { publicRegistration: 1, csvImport: 0, manual: 0 },
+          },
+        }}
+      />
+    )
+    expect(eventBuffer.subarray(0, 5).toString()).toBe('%PDF-')
+
+    const revenueBuffer = await renderToBuffer(
+      <AdminRevenueReport
+        stats={{
+          currency: 'NGN',
+          dateRange: {
+            from: '2026-07-01T00:00:00Z',
+            to: '2026-12-01T00:00:00Z',
+          },
+          fetchedAt: '2026-12-04T00:00:00Z',
+          totals: {
+            gmvKobo: 5000000,
+            netCrenelleRevenueKobo: 250000,
+            ticketNetRevenueKobo: 200000,
+            netCapacityRevenueKobo: 50000,
+            organiserPayoutKobo: 4750000,
+            transactionCount: 12,
+          },
+          taxEstimate: {
+            vatEstimateKobo: 18750,
+            disclaimer: 'Estimated 7.5% VAT on net platform revenue.',
+          },
+          monthlyTrend: [
+            {
+              month: '2026-11',
+              label: 'Nov 2026',
+              transactionCount: 12,
+              gmvKobo: 5000000,
+              platformFeeKobo: 250000,
+              organiserPayoutKobo: 4750000,
+            },
+          ],
+          topEvents: [
+            {
+              eventId: 'evt-1',
+              eventTitle: 'Tech Leadership Summit 2026',
+              ticketsSold: 12,
+              gmvKobo: 5000000,
+              platformFeeKobo: 250000,
+              currency: 'NGN',
+            },
+          ],
+        } as any}
+      />
+    )
+    expect(revenueBuffer.subarray(0, 5).toString()).toBe('%PDF-')
   })
 })
