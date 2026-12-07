@@ -16,7 +16,7 @@ export interface AdminRevenuePDFProps {
 
 const localStyles = StyleSheet.create({
   chartCard: {
-    backgroundColor: PDF_COLORS.parchment,
+    backgroundColor: PDF_COLORS.paper,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
     borderRadius: 2,
@@ -51,9 +51,7 @@ const localStyles = StyleSheet.create({
   },
   chartLabelsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     marginTop: 4,
-    paddingHorizontal: 6,
   },
   chartMonthLabel: {
     fontFamily: 'Helvetica-Bold',
@@ -63,11 +61,11 @@ const localStyles = StyleSheet.create({
     flex: 1,
   },
   disclaimerBox: {
-    backgroundColor: PDF_COLORS.copperTint,
+    backgroundColor: PDF_COLORS.surfaceSubtle,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
-    borderLeftWidth: 2.5,
-    borderLeftColor: PDF_COLORS.copper,
+    borderLeftWidth: 2,
+    borderLeftColor: PDF_COLORS.ink,
     borderRadius: 2,
     padding: 9,
     marginTop: 6,
@@ -76,7 +74,7 @@ const localStyles = StyleSheet.create({
   disclaimerTitle: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 6.8,
-    color: PDF_COLORS.copper,
+    color: PDF_COLORS.ink,
     letterSpacing: 0.8,
     marginBottom: 3,
     textTransform: 'uppercase',
@@ -111,16 +109,17 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
     year: 'numeric',
   })
 
-  const maxMonthlyGmv = Math.max(
-    1,
+  const rawMaxGmv = Math.max(
+    0,
     ...stats.monthlyTrend.map((r) => Math.max(r.gmvKobo, r.platformFeeKobo))
   )
+  const maxMonthlyGmv = Math.max(1, rawMaxGmv)
 
   return (
     <Document title="Crenelle Executive Revenue Report" author="Crenelle Admin">
       <Page size="A4" style={pdfStyles.page}>
         <PdfMasthead
-          eyebrow="CRENELLE // EXECUTIVE FINANCIAL STATEMENT"
+          eyebrow="EXECUTIVE FINANCIAL STATEMENT"
           badge={`${stats.currency} CURRENCY`}
           title="Platform Revenue & Income"
           subtitle="Consolidated gross merchandise volume, platform fee capture, organizer disbursements, and statutory VAT estimates."
@@ -142,20 +141,24 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
 
         <View style={pdfStyles.kpiGrid}>
           <View style={[pdfStyles.kpiCard, { borderTopColor: PDF_COLORS.emerald }]}>
-            <Text style={pdfStyles.kpiLabel}>GROSS MERCHANDISE (GMV)</Text>
+            <Text style={pdfStyles.kpiLabel}>GROSS GMV</Text>
             <View style={pdfStyles.kpiValueRow}>
               <Text style={[pdfStyles.kpiValue, { color: PDF_COLORS.emerald, fontSize: 12.5 }]}>
                 {formatMoney(stats.totals.gmvKobo, stats.currency)}
               </Text>
             </View>
-            <PdfProgressBar pct={100} color={PDF_COLORS.emerald} height={3.5} />
+            <PdfProgressBar
+              pct={stats.totals.gmvKobo > 0 ? 100 : 0}
+              color={PDF_COLORS.emerald}
+              height={3.5}
+            />
             <Text style={pdfStyles.kpiSub}>{stats.totals.transactionCount} successful payments</Text>
           </View>
 
-          <View style={[pdfStyles.kpiCard, { borderTopColor: PDF_COLORS.copper }]}>
+          <View style={[pdfStyles.kpiCard, { borderTopColor: PDF_COLORS.emerald }]}>
             <Text style={pdfStyles.kpiLabel}>NET CRENELLE REVENUE</Text>
             <View style={pdfStyles.kpiValueRow}>
-              <Text style={[pdfStyles.kpiValue, { color: PDF_COLORS.copper, fontSize: 12.5 }]}>
+              <Text style={[pdfStyles.kpiValue, { color: PDF_COLORS.emerald, fontSize: 12.5 }]}>
                 {formatMoney(stats.totals.netCrenelleRevenueKobo, stats.currency)}
               </Text>
             </View>
@@ -168,7 +171,7 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
                     )
                   : 0
               }
-              color={PDF_COLORS.copper}
+              color={PDF_COLORS.emerald}
               height={3.5}
             />
             <Text style={pdfStyles.kpiSub}>
@@ -210,7 +213,11 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
                 {formatMoney(stats.taxEstimate.vatEstimateKobo, stats.currency)}
               </Text>
             </View>
-            <PdfProgressBar pct={7.5} color={PDF_COLORS.smoke} height={3.5} />
+            <PdfProgressBar
+              pct={stats.taxEstimate.vatEstimateKobo > 0 ? 7.5 : 0}
+              color={PDF_COLORS.smoke}
+              height={3.5}
+            />
             <Text style={pdfStyles.kpiSub}>On net Crenelle revenue</Text>
           </View>
         </View>
@@ -231,11 +238,15 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
                   <Text style={localStyles.legendText}>GROSS GMV</Text>
                 </View>
                 <View style={localStyles.legendItem}>
-                  <View style={[localStyles.legendSwatch, { backgroundColor: PDF_COLORS.copper }]} />
+                  <View
+                    style={[localStyles.legendSwatch, { backgroundColor: PDF_COLORS.emerald }]}
+                  />
                   <Text style={localStyles.legendText}>PLATFORM REVENUE</Text>
                 </View>
               </View>
-              <Text style={pdfStyles.sectionSubtext}>Relative Monthly Volume</Text>
+              <Text style={pdfStyles.sectionSubtext}>
+                {rawMaxGmv > 0 ? `Peak: ${formatMoney(rawMaxGmv, stats.currency)}` : 'No volume recorded'}
+              </Text>
             </View>
 
             <Svg viewBox="0 0 500 68" preserveAspectRatio="none" style={{ width: '100%', height: 64 }}>
@@ -249,6 +260,7 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
                 strokeWidth="0.75"
               />
               {stats.monthlyTrend.map((row, idx) => {
+                if (row.gmvKobo <= 0) return null
                 const count = Math.max(1, stats.monthlyTrend.length)
                 const slotWidth = 500 / count
                 const groupCenter = idx * slotWidth + slotWidth / 2
@@ -266,6 +278,7 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
                 )
               })}
               {stats.monthlyTrend.map((row, idx) => {
+                if (row.platformFeeKobo <= 0) return null
                 const count = Math.max(1, stats.monthlyTrend.length)
                 const slotWidth = 500 / count
                 const groupCenter = idx * slotWidth + slotWidth / 2
@@ -278,7 +291,7 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
                     width="11"
                     height={feeH}
                     rx="1"
-                    fill={PDF_COLORS.copper}
+                    fill={PDF_COLORS.emerald}
                   />
                 )
               })}
@@ -324,7 +337,12 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
               <Text style={[pdfStyles.tableCell, { width: '20%', textAlign: 'right' }]}>
                 {formatMoney(row.gmvKobo, stats.currency)}
               </Text>
-              <Text style={[pdfStyles.tableCellCopper, { width: '20%', textAlign: 'right' }]}>
+              <Text
+                style={[
+                  row.platformFeeKobo > 0 ? pdfStyles.tableCellEmerald : pdfStyles.tableCellMuted,
+                  { width: '20%', textAlign: 'right' },
+                ]}
+              >
                 {formatMoney(row.platformFeeKobo, stats.currency)}
               </Text>
               <Text style={[pdfStyles.tableCell, { width: '20%', textAlign: 'right' }]}>
@@ -372,7 +390,7 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
                   <Text style={[pdfStyles.tableCell, { width: '23%', textAlign: 'right' }]}>
                     {formatMoney(evt.gmvKobo, evt.currency)}
                   </Text>
-                  <Text style={[pdfStyles.tableCellCopper, { width: '23%', textAlign: 'right' }]}>
+                  <Text style={[pdfStyles.tableCellEmerald, { width: '23%', textAlign: 'right' }]}>
                     {formatMoney(evt.platformFeeKobo, evt.currency)}
                   </Text>
                 </View>
