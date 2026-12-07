@@ -3,6 +3,7 @@ import React from 'react'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { EventSummaryReport } from '@/components/event-summary-pdf'
 import { AdminRevenueReport } from '@/components/admin-revenue-pdf'
+import type { RevenueStats } from '@/lib/supabase/revenue-stats'
 
 describe('EventSummaryReport Component', () => {
   it('renders a full report structure with all rich platform features', () => {
@@ -290,49 +291,90 @@ describe('EventSummaryReport Component', () => {
     )
     expect(eventBuffer.subarray(0, 5).toString()).toBe('%PDF-')
 
-    const revenueBuffer = await renderToBuffer(
-      <AdminRevenueReport
-        stats={{
+    const mockRevenueStats: RevenueStats = {
+      currency: 'NGN',
+      dateRange: {
+        from: '2026-07-01T00:00:00Z',
+        to: '2026-12-01T00:00:00Z',
+      },
+      fetchedAt: '2026-12-04T00:00:00Z',
+      totals: {
+        ticketValueKobo: 4750000,
+        gmvKobo: 5000000,
+        grossCheckoutSurchargeKobo: 250000,
+        paystackFeesKobo: 0,
+        ticketNetRevenueKobo: 200000,
+        capacityBlocksSold: 0,
+        capacityPurchaseCount: 0,
+        capacityGrossKobo: 0,
+        capacityPaystackFeesKobo: 0,
+        netCapacityRevenueKobo: 50000,
+        netCrenelleRevenueKobo: 250000,
+        platformFeeKobo: 250000,
+        organiserPayoutKobo: 4750000,
+        transactionCount: 12,
+        refundedCount: 0,
+      },
+      taxEstimate: {
+        taxablePlatformFeeKobo: 250000,
+        vatEstimateKobo: 18750,
+        totalOrganiserPayoutsKobo: 4750000,
+        whtEstimateKobo: 0,
+        vatPercent: 7.5,
+        whtPercent: 5,
+        disclaimer: 'Estimated 7.5% VAT on net platform revenue.',
+      },
+      settlementSummary: {
+        totalSettledAmount: 47500,
+        matchedCount: 12,
+        discrepancyCount: 0,
+        pendingCount: 0,
+      },
+      pricingExperiment: {
+        v2EventsCount: 1,
+        v2EventsOver100Seats: 0,
+        v2EventsOver100FreeSeats: 0,
+        eventsWithPurchasedCapacity: 0,
+        totalBlocksSold: 0,
+        totalExtraSeatsSold: 0,
+        reviewTargetEvents: 10,
+        reviewWindowDays: 30,
+      },
+      monthlyTrend: [
+        {
+          month: '2026-11',
+          label: 'Nov 2026',
           currency: 'NGN',
-          dateRange: {
-            from: '2026-07-01T00:00:00Z',
-            to: '2026-12-01T00:00:00Z',
-          },
-          fetchedAt: '2026-12-04T00:00:00Z',
-          totals: {
-            gmvKobo: 5000000,
-            netCrenelleRevenueKobo: 250000,
-            ticketNetRevenueKobo: 200000,
-            netCapacityRevenueKobo: 50000,
-            organiserPayoutKobo: 4750000,
-            transactionCount: 12,
-          },
-          taxEstimate: {
-            vatEstimateKobo: 18750,
-            disclaimer: 'Estimated 7.5% VAT on net platform revenue.',
-          },
-          monthlyTrend: [
-            {
-              month: '2026-11',
-              label: 'Nov 2026',
-              transactionCount: 12,
-              gmvKobo: 5000000,
-              platformFeeKobo: 250000,
-              organiserPayoutKobo: 4750000,
-            },
-          ],
-          topEvents: [
-            {
-              eventId: 'evt-1',
-              eventTitle: 'Tech Leadership Summit 2026',
-              ticketsSold: 12,
-              gmvKobo: 5000000,
-              platformFeeKobo: 250000,
-              currency: 'NGN',
-            },
-          ],
-        } as any}
-      />
+          ticketValueKobo: 4750000,
+          transactionCount: 12,
+          gmvKobo: 5000000,
+          grossCheckoutSurchargeKobo: 250000,
+          paystackFeesKobo: 0,
+          netCrenelleRevenueKobo: 250000,
+          platformFeeKobo: 250000,
+          organiserPayoutKobo: 4750000,
+        },
+      ],
+      topEvents: [
+        {
+          eventId: 'evt-1',
+          eventTitle: 'Tech Leadership Summit 2026',
+          currency: 'NGN',
+          ticketsSold: 12,
+          ticketValueKobo: 4750000,
+          gmvKobo: 5000000,
+          grossCheckoutSurchargeKobo: 250000,
+          paystackFeesKobo: 0,
+          netCrenelleRevenueKobo: 250000,
+          platformFeeKobo: 250000,
+          organiserAmountKobo: 4750000,
+          lastPaymentAt: '2026-11-20T12:00:00Z',
+        },
+      ],
+    }
+
+    const revenueBuffer = await renderToBuffer(
+      <AdminRevenueReport stats={mockRevenueStats} />
     )
     expect(revenueBuffer.subarray(0, 5).toString()).toBe('%PDF-')
   })

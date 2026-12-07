@@ -253,7 +253,6 @@ export function AdminRevenueReport({ stats }: AdminRevenuePDFProps) {
                 const slotWidth = 500 / count
                 const groupCenter = idx * slotWidth + slotWidth / 2
                 const gmvH = Math.max(2, Math.round((row.gmvKobo / maxMonthlyGmv) * 60))
-                const feeH = Math.max(2, Math.round((row.platformFeeKobo / maxMonthlyGmv) * 60))
                 return (
                   <Rect
                     key={`gmv-${row.month}`}
