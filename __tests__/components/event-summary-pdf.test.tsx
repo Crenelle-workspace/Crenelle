@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import React from 'react'
+import { renderToBuffer } from '@react-pdf/renderer'
 import { EventSummaryReport } from '@/components/event-summary-pdf'
+import { AdminRevenueReport } from '@/components/admin-revenue-pdf'
+import type { RevenueStats } from '@/lib/supabase/revenue-stats'
 
 describe('EventSummaryReport Component', () => {
   it('renders a full report structure with all rich platform features', () => {
@@ -251,5 +254,128 @@ describe('EventSummaryReport Component', () => {
 
     const reportElement = <EventSummaryReport event={null} stats={emptyStats} />
     expect(reportElement).toBeDefined()
+  })
+
+  it('renders EventSummaryReport and AdminRevenueReport to valid PDF buffers', async () => {
+    const eventBuffer = await renderToBuffer(
+      <EventSummaryReport
+        event={{
+          name: 'Avengers: Doomsday Preview',
+          date: '2026-12-05',
+          time: '15:00',
+          timezone: 'Africa/Lagos',
+          venue: 'Filmhouse Cinema',
+          capacity: 1,
+          event_type: 'open',
+        }}
+        stats={{
+          totalSeats: 1,
+          totalInvited: 1,
+          arrived: 0,
+          arrivedSeats: 0,
+          pendingSeats: 1,
+          arrivalRate: 0,
+          peakCheckInTime: 'N/A',
+          entranceStats: [{ label: 'Main Entrance', count: 0 }],
+          recentEntries: [],
+          registrationFunnel: {
+            totalApplications: 1,
+            accepted: 1,
+            pending: 0,
+            waitlist: 0,
+            rejected: 0,
+            sources: { publicRegistration: 1, csvImport: 0, manual: 0 },
+          },
+        }}
+      />
+    )
+    expect(eventBuffer.subarray(0, 5).toString()).toBe('%PDF-')
+
+    const mockRevenueStats: RevenueStats = {
+      currency: 'NGN',
+      dateRange: {
+        from: '2026-07-01T00:00:00Z',
+        to: '2026-12-01T00:00:00Z',
+      },
+      fetchedAt: '2026-12-04T00:00:00Z',
+      totals: {
+        ticketValueKobo: 4750000,
+        gmvKobo: 5000000,
+        grossCheckoutSurchargeKobo: 250000,
+        paystackFeesKobo: 0,
+        ticketNetRevenueKobo: 200000,
+        capacityBlocksSold: 0,
+        capacityPurchaseCount: 0,
+        capacityGrossKobo: 0,
+        capacityPaystackFeesKobo: 0,
+        netCapacityRevenueKobo: 50000,
+        netCrenelleRevenueKobo: 250000,
+        platformFeeKobo: 250000,
+        organiserPayoutKobo: 4750000,
+        transactionCount: 12,
+        refundedCount: 0,
+      },
+      taxEstimate: {
+        taxablePlatformFeeKobo: 250000,
+        vatEstimateKobo: 18750,
+        totalOrganiserPayoutsKobo: 4750000,
+        whtEstimateKobo: 0,
+        vatPercent: 7.5,
+        whtPercent: 5,
+        disclaimer: 'Estimated 7.5% VAT on net platform revenue.',
+      },
+      settlementSummary: {
+        totalSettledAmount: 47500,
+        matchedCount: 12,
+        discrepancyCount: 0,
+        pendingCount: 0,
+      },
+      pricingExperiment: {
+        v2EventsCount: 1,
+        v2EventsOver100Seats: 0,
+        v2EventsOver100FreeSeats: 0,
+        eventsWithPurchasedCapacity: 0,
+        totalBlocksSold: 0,
+        totalExtraSeatsSold: 0,
+        reviewTargetEvents: 10,
+        reviewWindowDays: 30,
+      },
+      monthlyTrend: [
+        {
+          month: '2026-11',
+          label: 'Nov 2026',
+          currency: 'NGN',
+          ticketValueKobo: 4750000,
+          transactionCount: 12,
+          gmvKobo: 5000000,
+          grossCheckoutSurchargeKobo: 250000,
+          paystackFeesKobo: 0,
+          netCrenelleRevenueKobo: 250000,
+          platformFeeKobo: 250000,
+          organiserPayoutKobo: 4750000,
+        },
+      ],
+      topEvents: [
+        {
+          eventId: 'evt-1',
+          eventTitle: 'Tech Leadership Summit 2026',
+          currency: 'NGN',
+          ticketsSold: 12,
+          ticketValueKobo: 4750000,
+          gmvKobo: 5000000,
+          grossCheckoutSurchargeKobo: 250000,
+          paystackFeesKobo: 0,
+          netCrenelleRevenueKobo: 250000,
+          platformFeeKobo: 250000,
+          organiserAmountKobo: 4750000,
+          lastPaymentAt: '2026-11-20T12:00:00Z',
+        },
+      ],
+    }
+
+    const revenueBuffer = await renderToBuffer(
+      <AdminRevenueReport stats={mockRevenueStats} />
+    )
+    expect(revenueBuffer.subarray(0, 5).toString()).toBe('%PDF-')
   })
 })
