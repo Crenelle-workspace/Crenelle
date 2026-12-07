@@ -105,9 +105,9 @@ export interface EventSummaryReportProps {
 }
 
 const localStyles = StyleSheet.create({
-  // Pipeline Panel
+  // Pipeline & Gate Panels
   panelCard: {
-    backgroundColor: PDF_COLORS.parchment,
+    backgroundColor: PDF_COLORS.paper,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
     borderRadius: 2,
@@ -121,9 +121,9 @@ const localStyles = StyleSheet.create({
   },
   funnelCell: {
     flex: 1,
-    backgroundColor: PDF_COLORS.paper,
+    backgroundColor: PDF_COLORS.surfaceSubtle,
     borderWidth: 0.75,
-    borderColor: PDF_COLORS.borderSubtle,
+    borderColor: PDF_COLORS.border,
     borderRadius: 2,
     paddingVertical: 6,
     paddingHorizontal: 5,
@@ -144,7 +144,7 @@ const localStyles = StyleSheet.create({
   },
   sourceStrip: {
     borderTopWidth: 0.75,
-    borderTopColor: PDF_COLORS.borderSubtle,
+    borderTopColor: PDF_COLORS.border,
     paddingTop: 6,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -200,7 +200,7 @@ const localStyles = StyleSheet.create({
   gateCount: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 7,
-    color: PDF_COLORS.copper,
+    color: PDF_COLORS.ink,
   },
 
   // Agenda Timeline
@@ -216,7 +216,7 @@ const localStyles = StyleSheet.create({
     width: 78,
     fontFamily: 'Courier-Bold',
     fontSize: 7,
-    color: PDF_COLORS.copper,
+    color: PDF_COLORS.ink,
     paddingTop: 1,
   },
   agendaContent: {
@@ -250,11 +250,11 @@ const localStyles = StyleSheet.create({
   },
   speakerCard: {
     width: '48.5%',
-    backgroundColor: PDF_COLORS.parchment,
+    backgroundColor: PDF_COLORS.paper,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
-    borderLeftWidth: 2.5,
-    borderLeftColor: PDF_COLORS.copper,
+    borderLeftWidth: 2,
+    borderLeftColor: PDF_COLORS.ink,
     borderRadius: 2,
     padding: 8,
   },
@@ -266,7 +266,7 @@ const localStyles = StyleSheet.create({
   speakerRole: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 6.8,
-    color: PDF_COLORS.copper,
+    color: PDF_COLORS.smoke,
     marginTop: 2,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -281,7 +281,7 @@ const localStyles = StyleSheet.create({
 
   // Custom Questions
   questionBox: {
-    backgroundColor: PDF_COLORS.parchment,
+    backgroundColor: PDF_COLORS.paper,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
     borderRadius: 2,
@@ -304,7 +304,7 @@ const localStyles = StyleSheet.create({
   questionBadge: {
     paddingVertical: 2,
     paddingHorizontal: 5,
-    backgroundColor: PDF_COLORS.parchmentDeep,
+    backgroundColor: PDF_COLORS.surfaceSubtle,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
     borderRadius: 2,
@@ -338,11 +338,11 @@ const localStyles = StyleSheet.create({
     textAlign: 'right',
   },
   aiSummaryBox: {
-    backgroundColor: PDF_COLORS.copperTint,
+    backgroundColor: PDF_COLORS.surfaceSubtle,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
-    borderLeftWidth: 2.5,
-    borderLeftColor: PDF_COLORS.copper,
+    borderLeftWidth: 2,
+    borderLeftColor: PDF_COLORS.ink,
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 2,
@@ -350,7 +350,7 @@ const localStyles = StyleSheet.create({
   aiSummaryLabel: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 6,
-    color: PDF_COLORS.copper,
+    color: PDF_COLORS.ink,
     letterSpacing: 0.8,
     marginBottom: 3,
   },
@@ -375,7 +375,7 @@ const localStyles = StyleSheet.create({
   answerCount: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 7,
-    color: PDF_COLORS.copper,
+    color: PDF_COLORS.ink,
   },
 })
 
@@ -448,7 +448,7 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
       {/* ── PAGE 1: Executive Overview, Financials & Attendance Intelligence ── */}
       <Page size="A4" style={pdfStyles.page}>
         <PdfMasthead
-          eyebrow="CRENELLE // EXECUTIVE POST-EVENT INTELLIGENCE"
+          eyebrow="EXECUTIVE POST-EVENT INTELLIGENCE"
           badge={event?.event_type === 'open' ? 'OPEN REGISTRATION' : 'PRIVATE INVITATION'}
           title={event?.name || 'Untitled Event'}
           subtitle={trimmedDescription}
@@ -510,7 +510,7 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
               pdfStyles.kpiCard,
               {
                 borderTopColor:
-                  isPaidEvent && stats.financials ? PDF_COLORS.copper : PDF_COLORS.red,
+                  isPaidEvent && stats.financials ? PDF_COLORS.emerald : PDF_COLORS.red,
               },
             ]}
           >
@@ -521,13 +521,13 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
                   <Text
                     style={[
                       pdfStyles.kpiValue,
-                      { color: PDF_COLORS.copper, fontSize: 13.5 },
+                      { color: PDF_COLORS.emerald, fontSize: 13.5 },
                     ]}
                   >
                     {formatCurrency(stats.financials.grossRevenueKobo, stats.financials.currency)}
                   </Text>
                 </View>
-                <PdfProgressBar pct={100} color={PDF_COLORS.copper} height={3.5} />
+                <PdfProgressBar pct={100} color={PDF_COLORS.emerald} height={3.5} />
                 <Text style={pdfStyles.kpiSub}>
                   Payout:{' '}
                   {formatCurrency(stats.financials.organiserPayoutKobo, stats.financials.currency)}
@@ -549,7 +549,7 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
           </View>
 
           {/* KPI 4: Peak Check-In */}
-          <View style={[pdfStyles.kpiCard, { borderTopColor: PDF_COLORS.copper }]}>
+          <View style={[pdfStyles.kpiCard, { borderTopColor: PDF_COLORS.ink }]}>
             <Text style={pdfStyles.kpiLabel}>PEAK CHECK-IN</Text>
             <View style={pdfStyles.kpiValueRow}>
               <Text style={[pdfStyles.kpiValue, { fontSize: 14 }]}>
@@ -558,7 +558,7 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
             </View>
             <PdfProgressBar
               pct={stats.peakCheckInTime === 'N/A' ? 0 : 100}
-              color={PDF_COLORS.copper}
+              color={PDF_COLORS.ink}
               height={3.5}
             />
             <Text style={pdfStyles.kpiSub}>
@@ -622,7 +622,7 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
                     >
                       {tier.arrivedCount} ({turnOut}%)
                     </Text>
-                    <Text style={[pdfStyles.tableCellCopper, { width: '18%', textAlign: 'right' }]}>
+                    <Text style={[pdfStyles.tableCellBold, { width: '18%', textAlign: 'right' }]}>
                       {tier.revenueKobo > 0 ? formatCurrency(tier.revenueKobo, tier.currency) : '—'}
                     </Text>
                   </View>
@@ -749,7 +749,11 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
                           {gate.count} scans ({gatePct}%)
                         </Text>
                       </View>
-                      <PdfProgressBar pct={gatePct} color={PDF_COLORS.copper} height={4.5} />
+                      <PdfProgressBar
+                        pct={gatePct}
+                        color={gatePct > 0 ? PDF_COLORS.emerald : PDF_COLORS.ink}
+                        height={4.5}
+                      />
                     </View>
                   )
                 })}
@@ -821,7 +825,7 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
       {(hasAgenda || hasSpeakers || hasQuestions || stats.recentEntries.length > 8) && (
         <Page size="A4" style={pdfStyles.page}>
           <PdfCompactHeader
-            eyebrow="CRENELLE // PRODUCTION DETAILS & INSIGHTS"
+            eyebrow="PRODUCTION DETAILS & INSIGHTS"
             title={event?.name || 'Untitled Event'}
           />
 
@@ -840,7 +844,7 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
                     key={item.id}
                     style={[
                       localStyles.agendaItem,
-                      idx % 2 === 1 ? { backgroundColor: PDF_COLORS.parchment } : {},
+                      idx % 2 === 1 ? { backgroundColor: PDF_COLORS.surfaceSubtle } : {},
                       idx === (event.agenda?.length ?? 0) - 1 ? { borderBottomWidth: 0 } : {},
                     ]}
                   >
@@ -936,7 +940,7 @@ export function EventSummaryReport({ event, stats }: EventSummaryReportProps) {
                                 <View style={localStyles.chartBarTrackWrap}>
                                   <PdfProgressBar
                                     pct={pct}
-                                    color={PDF_COLORS.copper}
+                                    color={PDF_COLORS.ink}
                                     height={5}
                                   />
                                 </View>

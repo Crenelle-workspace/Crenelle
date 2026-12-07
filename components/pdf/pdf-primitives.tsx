@@ -1,69 +1,73 @@
 import React from 'react'
-import { View, Text, StyleSheet, Svg, Rect, Path } from '@react-pdf/renderer'
+import { View, Text, StyleSheet, Svg, Rect, Image } from '@react-pdf/renderer'
+import { CRENELLE_WORDMARK_DATA_URI } from '@/components/pdf/crenelle-wordmark'
 
-// ── Crenelle Luxury Editorial PDF Palette ─────────────────────────────────────
+// ── Minimalist Black & White Editorial PDF Palette ────────────────────────────
 export const PDF_COLORS = {
-  ink: '#0C0B09',
-  lead: '#171512',
-  charcoal: '#2F2B25',
-  smoke: '#6E6A62',
-  ash: '#9E9890',
-  border: '#E2DDD4',
-  borderSubtle: '#EDE9E1',
-  borderDark: '#2F2B25',
-  parchment: '#FAF8F4',
-  parchmentDeep: '#F2EFE8',
-  paper: '#FFFFFF',
-  warmWhite: '#F7F5F1',
-  cream: '#D9D4CB',
-  copper: '#BF8430',
-  copperLight: '#D4A050',
-  copperTint: '#FBF6EE',
-  emerald: '#10B981',
-  amber: '#D97706',
-  red: '#EF4444',
+  ink: '#09090B',          // Pure crisp black
+  lead: '#111827',         // Near-black body headings
+  smoke: '#4B5563',        // Secondary text
+  ash: '#9CA3AF',          // Muted labels / captions
+  border: '#E5E7EB',       // Clean hairline borders
+  borderSubtle: '#F3F4F6', // Row dividers & tracks
+  surfaceSubtle: '#F9FAFB',// Subtle alternating row / callout
+  surfaceHeader: '#F3F4F6',// Table header fill
+  paper: '#FFFFFF',        // Crisp white page & cards
+  emerald: '#10B981',      // Positive / Admitted / Revenue trend
+  emeraldTint: '#ECFDF5',  // Subtle green tint
+  amber: '#D97706',        // Pending / Caution
+  red: '#EF4444',          // Negative / No-Shows / Rejected trend
+  redTint: '#FEF2F2',      // Subtle red tint
 } as const
 
-// ── Shared Editorial Styles ───────────────────────────────────────────────────
+// ── Shared Minimalist Editorial Styles ────────────────────────────────────────
 export const pdfStyles = StyleSheet.create({
   page: {
-    paddingTop: 28,
+    paddingTop: 30,
     paddingBottom: 48,
-    paddingHorizontal: 32,
+    paddingHorizontal: 34,
     fontFamily: 'Helvetica',
     backgroundColor: PDF_COLORS.paper,
     color: PDF_COLORS.ink,
   },
 
-  // Light Editorial Masthead (Page 1)
+  // Minimalist Editorial Masthead (Page 1)
   masthead: {
-    backgroundColor: PDF_COLORS.parchment,
-    borderWidth: 0.75,
-    borderColor: PDF_COLORS.border,
-    borderTopWidth: 2.5,
-    borderTopColor: PDF_COLORS.copper,
-    borderRadius: 2,
-    paddingTop: 16,
-    paddingBottom: 14,
-    paddingHorizontal: 18,
+    backgroundColor: PDF_COLORS.paper,
+    borderBottomWidth: 1,
+    borderBottomColor: PDF_COLORS.border,
+    paddingBottom: 12,
     marginBottom: 16,
   },
   mastheadTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   brandWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 10,
+  },
+  wordmark: {
+    width: 88,
+    height: 13,
+  },
+  wordmarkCompact: {
+    width: 74,
+    height: 11,
+  },
+  eyebrowDivider: {
+    width: 1,
+    height: 10,
+    backgroundColor: PDF_COLORS.border,
   },
   brandEyebrow: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 7.5,
-    color: PDF_COLORS.copper,
-    letterSpacing: 1.6,
+    fontSize: 6.5,
+    color: PDF_COLORS.smoke,
+    letterSpacing: 1.3,
     textTransform: 'uppercase',
   },
   statusBadge: {
@@ -71,21 +75,21 @@ export const pdfStyles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: 2,
     borderWidth: 0.75,
-    borderColor: PDF_COLORS.copper,
+    borderColor: PDF_COLORS.ink,
     backgroundColor: PDF_COLORS.paper,
   },
   statusBadgeText: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 6.5,
-    color: PDF_COLORS.copper,
-    letterSpacing: 1,
+    fontSize: 6.2,
+    color: PDF_COLORS.ink,
+    letterSpacing: 0.9,
     textTransform: 'uppercase',
   },
   mastheadTitle: {
     fontFamily: 'Times-Bold',
-    fontSize: 22,
+    fontSize: 23,
     color: PDF_COLORS.ink,
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
     lineHeight: 1.15,
     marginBottom: 4,
   },
@@ -93,14 +97,14 @@ export const pdfStyles = StyleSheet.create({
     fontFamily: 'Helvetica',
     fontSize: 8,
     color: PDF_COLORS.smoke,
-    lineHeight: 1.35,
+    lineHeight: 1.4,
     marginBottom: 10,
   },
   metaGrid: {
     flexDirection: 'row',
-    borderTopWidth: 0.75,
-    borderTopColor: PDF_COLORS.border,
-    paddingTop: 10,
+    borderTopWidth: 1.5,
+    borderTopColor: PDF_COLORS.ink,
+    paddingTop: 9,
     marginTop: 6,
     gap: 12,
   },
@@ -109,9 +113,9 @@ export const pdfStyles = StyleSheet.create({
   },
   metaCellLabel: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 6,
-    color: PDF_COLORS.copper,
-    letterSpacing: 1,
+    fontSize: 5.8,
+    color: PDF_COLORS.ash,
+    letterSpacing: 0.9,
     textTransform: 'uppercase',
     marginBottom: 2.5,
   },
@@ -124,14 +128,10 @@ export const pdfStyles = StyleSheet.create({
 
   // Compact Running Header (Page 2+)
   compactHeader: {
-    backgroundColor: PDF_COLORS.parchment,
-    borderWidth: 0.75,
-    borderColor: PDF_COLORS.border,
-    borderTopWidth: 2,
-    borderTopColor: PDF_COLORS.copper,
-    borderRadius: 2,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
+    backgroundColor: PDF_COLORS.paper,
+    borderBottomWidth: 1.5,
+    borderBottomColor: PDF_COLORS.ink,
+    paddingBottom: 8,
     marginBottom: 14,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -162,13 +162,13 @@ export const pdfStyles = StyleSheet.create({
   sectionIndex: {
     fontFamily: 'Courier-Bold',
     fontSize: 8,
-    color: PDF_COLORS.copper,
+    color: PDF_COLORS.smoke,
   },
   sectionTitle: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 9,
+    fontSize: 8.5,
     textTransform: 'uppercase',
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
     color: PDF_COLORS.ink,
   },
   sectionSubtext: {
@@ -185,7 +185,7 @@ export const pdfStyles = StyleSheet.create({
   },
   kpiCard: {
     flex: 1,
-    backgroundColor: PDF_COLORS.parchment,
+    backgroundColor: PDF_COLORS.paper,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
     borderTopWidth: 2,
@@ -200,7 +200,7 @@ export const pdfStyles = StyleSheet.create({
     fontSize: 6.2,
     textTransform: 'uppercase',
     color: PDF_COLORS.smoke,
-    letterSpacing: 0.9,
+    letterSpacing: 0.8,
     marginBottom: 5,
   },
   kpiValueRow: {
@@ -211,7 +211,7 @@ export const pdfStyles = StyleSheet.create({
   },
   kpiValue: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 16,
+    fontSize: 15.5,
     color: PDF_COLORS.ink,
     letterSpacing: -0.3,
   },
@@ -225,7 +225,7 @@ export const pdfStyles = StyleSheet.create({
     fontSize: 6.5,
     color: PDF_COLORS.smoke,
     lineHeight: 1.25,
-    marginTop: 2,
+    marginTop: 3,
   },
 
   // Two-Column Architectural Layout
@@ -238,7 +238,7 @@ export const pdfStyles = StyleSheet.create({
     flex: 1,
   },
 
-  // Architectural Tables
+  // Minimalist Tables
   table: {
     width: '100%',
     borderWidth: 0.75,
@@ -249,7 +249,7 @@ export const pdfStyles = StyleSheet.create({
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: PDF_COLORS.parchmentDeep,
+    backgroundColor: PDF_COLORS.surfaceHeader,
     borderBottomWidth: 1,
     borderBottomColor: PDF_COLORS.ink,
     paddingVertical: 5.5,
@@ -260,7 +260,7 @@ export const pdfStyles = StyleSheet.create({
     fontFamily: 'Helvetica-Bold',
     fontSize: 6.5,
     textTransform: 'uppercase',
-    color: PDF_COLORS.lead,
+    color: PDF_COLORS.ink,
     letterSpacing: 0.7,
   },
   tableRow: {
@@ -275,7 +275,7 @@ export const pdfStyles = StyleSheet.create({
     backgroundColor: PDF_COLORS.paper,
   },
   tableRowOdd: {
-    backgroundColor: PDF_COLORS.parchment,
+    backgroundColor: PDF_COLORS.surfaceSubtle,
   },
   tableCell: {
     fontFamily: 'Helvetica',
@@ -297,15 +297,15 @@ export const pdfStyles = StyleSheet.create({
     fontSize: 7.5,
     color: PDF_COLORS.emerald,
   },
-  tableCellCopper: {
+  tableCellRed: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 7.5,
-    color: PDF_COLORS.copper,
+    color: PDF_COLORS.red,
   },
 
   // Empty State Callout
   emptyStateBox: {
-    backgroundColor: PDF_COLORS.parchment,
+    backgroundColor: PDF_COLORS.surfaceSubtle,
     borderWidth: 0.75,
     borderColor: PDF_COLORS.border,
     borderStyle: 'dashed',
@@ -332,8 +332,8 @@ export const pdfStyles = StyleSheet.create({
   footer: {
     position: 'absolute',
     bottom: 18,
-    left: 32,
-    right: 32,
+    left: 34,
+    right: 34,
     borderTopWidth: 0.75,
     borderTopColor: PDF_COLORS.border,
     paddingTop: 7,
@@ -347,14 +347,13 @@ export const pdfStyles = StyleSheet.create({
     gap: 5,
   },
   footerDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 1,
-    backgroundColor: PDF_COLORS.copper,
+    width: 3.5,
+    height: 3.5,
+    backgroundColor: PDF_COLORS.ink,
   },
   footerBrand: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 6.5,
+    fontSize: 6.2,
     color: PDF_COLORS.smoke,
     letterSpacing: 0.9,
   },
@@ -364,19 +363,6 @@ export const pdfStyles = StyleSheet.create({
     color: PDF_COLORS.smoke,
   },
 })
-
-// ── Vector Crenelle Emblem ────────────────────────────────────────────────────
-export function CrenelleMark({ size = 12 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path
-        d="M3 5H8V9H10V5H14V9H16V5H21V19H3V5Z"
-        fill={PDF_COLORS.copper}
-      />
-      <Rect x="7" y="13" width="10" height="2" fill={PDF_COLORS.parchment} />
-    </Svg>
-  )
-}
 
 // ── Masthead Header (Page 1) ──────────────────────────────────────────────────
 export interface MastheadMetaItem {
@@ -401,7 +387,8 @@ export function PdfMasthead({
     <View style={pdfStyles.masthead}>
       <View style={pdfStyles.mastheadTopRow}>
         <View style={pdfStyles.brandWrap}>
-          <CrenelleMark size={12} />
+          <Image src={CRENELLE_WORDMARK_DATA_URI} style={pdfStyles.wordmark} />
+          <View style={pdfStyles.eyebrowDivider} />
           <Text style={pdfStyles.brandEyebrow}>{eyebrow}</Text>
         </View>
         <View style={pdfStyles.statusBadge}>
@@ -437,7 +424,8 @@ export function PdfCompactHeader({
   return (
     <View style={pdfStyles.compactHeader}>
       <View style={pdfStyles.brandWrap}>
-        <CrenelleMark size={10} />
+        <Image src={CRENELLE_WORDMARK_DATA_URI} style={pdfStyles.wordmarkCompact} />
+        <View style={pdfStyles.eyebrowDivider} />
         <Text style={pdfStyles.brandEyebrow}>{eyebrow}</Text>
       </View>
       <Text style={pdfStyles.compactHeaderTitle}>{title}</Text>
@@ -471,7 +459,7 @@ export function PdfSectionHeader({
 // ── Vector Progress Bar ───────────────────────────────────────────────────────
 export function PdfProgressBar({
   pct,
-  color = PDF_COLORS.copper,
+  color = PDF_COLORS.ink,
   trackColor = PDF_COLORS.borderSubtle,
   height = 4,
 }: {
